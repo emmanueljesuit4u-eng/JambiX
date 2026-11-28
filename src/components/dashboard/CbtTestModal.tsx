@@ -60,6 +60,7 @@ import {
   recordBasicSubjectProgress,
   BASIC_SUBJECT_ORDER,
 } from '../../data/basicQuestionBank';
+import { getNewSchoolPhysicsRef } from '../../data/newSchoolPhysicsRefs';
 
 interface CbtTestModalProps {
   isOpen: boolean;
@@ -989,6 +990,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       const studentAns = selectedAnswers[actualIdx];
                       const isCorrect = studentAns === q.answer;
                       const isUnattempted = !studentAns;
+                      const isCustomPdfReview =
+                        !isCurrentBasicTest &&
+                        !isCurrentLekkiTest &&
+                        ((testType || '').toLowerCase() === 'custom_pdf' ||
+                          (testTitle || '').toLowerCase().includes('pdf') ||
+                          (testTitle || '').toLowerCase().includes('extracted'));
+                      const physicsPageRef = !isCustomPdfReview ? getNewSchoolPhysicsRef(q) : null;
 
                       return (
                         <div
@@ -1098,16 +1106,30 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
 
                           {/* Verified Reference & In-Depth Explanation */}
                           <div className="p-3 bg-white/95 dark:bg-slate-800/90 rounded-xl border border-slate-200 dark:border-slate-700 space-y-1.5 shadow-2xs">
-                            <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-[11px]">
+                            <div className="flex items-center gap-2 flex-wrap text-emerald-800 dark:text-emerald-300 font-bold text-[11px]">
                               <BookMarked className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              <span>
-                                {isCurrentBasicTest || q.bookTitle === 'UNIPORT BASIC QUESTION BANK' || q.subject === 'Basic Biology'
-                                  ? 'Basic Question Bank Syllabus:'
-                                  : 'Verified Textbook Reference:'}
-                              </span>
-                              <span className="font-mono text-emerald-900 dark:text-emerald-200">
-                                {q.textbookRef}
-                              </span>
+                              {physicsPageRef ? (
+                                <>
+                                  <span>New School Physics (M.W. Anyakoha):</span>
+                                  <span className="font-mono text-emerald-900 dark:text-emerald-200">
+                                    {physicsPageRef.book}, {physicsPageRef.chapter} · {physicsPageRef.section}
+                                  </span>
+                                  <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-100 font-black text-[10px] border border-emerald-300 dark:border-emerald-700">
+                                    {physicsPageRef.page}
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <span>
+                                    {isCurrentBasicTest || q.bookTitle === 'UNIPORT BASIC QUESTION BANK' || q.subject === 'Basic Biology'
+                                      ? 'Basic Question Bank Syllabus:'
+                                      : 'Verified Textbook Reference:'}
+                                  </span>
+                                  <span className="font-mono text-emerald-900 dark:text-emerald-200">
+                                    {q.textbookRef}
+                                  </span>
+                                </>
+                              )}
                             </div>
                             <p className="text-slate-700 dark:text-slate-300 leading-relaxed font-normal pl-6">
                               {q.explanation}

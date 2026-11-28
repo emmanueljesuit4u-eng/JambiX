@@ -70,6 +70,7 @@ import {
   OfflineTestResult,
 } from '../../lib/offlineStorage';
 import { getQuestionsForSubjects } from '../../data/verifiedTextbooks';
+import { getNewSchoolPhysicsRef } from '../../data/newSchoolPhysicsRefs';
 import { useNetwork } from '../../context/NetworkContext';
 import { useAuth } from '../../context/AuthContext';
 
@@ -1377,11 +1378,27 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                         {q.explanation}
                                       </p>
                                     )}
-                                    {q.textbookRef && (
-                                      <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-400 pt-0.5">
-                                        Verified Textbook: {q.textbookRef}
-                                      </p>
-                                    )}
+                                    {(() => {
+                                      const isCustomPdfHistory = (reviewingTest.testType || '').toLowerCase() === 'custom_pdf';
+                                      const physicsPageRef = !isCustomPdfHistory ? getNewSchoolPhysicsRef(q) : null;
+                                      if (physicsPageRef) {
+                                        return (
+                                          <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 pt-0.5 flex items-center flex-wrap gap-1.5">
+                                            <span>
+                                              New School Physics (M.W. Anyakoha): {physicsPageRef.book}, {physicsPageRef.chapter} · {physicsPageRef.section}
+                                            </span>
+                                            <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-100 font-black text-[10px] border border-emerald-300 dark:border-emerald-700">
+                                              {physicsPageRef.page}
+                                            </span>
+                                          </p>
+                                        );
+                                      }
+                                      return q.textbookRef ? (
+                                        <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-400 pt-0.5">
+                                          Verified Textbook: {q.textbookRef}
+                                        </p>
+                                      ) : null;
+                                    })()}
                                   </div>
                                 </div>
                               );
@@ -1473,11 +1490,27 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                                   {q.explanation}
                                 </p>
                               )}
-                              {q.textbookRef && (
-                                <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-400 pt-0.5">
-                                  Verified Textbook: {q.textbookRef}
-                                </p>
-                              )}
+                              {(() => {
+                                const isCustomPdfHistory = (reviewingTest.testType || '').toLowerCase() === 'custom_pdf';
+                                const physicsPageRef = !isCustomPdfHistory ? getNewSchoolPhysicsRef(q) : null;
+                                if (physicsPageRef) {
+                                  return (
+                                    <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 pt-0.5 flex items-center flex-wrap gap-1.5">
+                                      <span>
+                                        New School Physics (M.W. Anyakoha): {physicsPageRef.book}, {physicsPageRef.chapter} · {physicsPageRef.section}
+                                      </span>
+                                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-100 font-black text-[10px] border border-emerald-300 dark:border-emerald-700">
+                                        {physicsPageRef.page}
+                                      </span>
+                                    </p>
+                                  );
+                                }
+                                return q.textbookRef ? (
+                                  <p className="text-[11px] font-bold text-emerald-800 dark:text-emerald-400 pt-0.5">
+                                    Verified Textbook: {q.textbookRef}
+                                  </p>
+                                ) : null;
+                              })()}
                             </div>
                           </div>
                         ))}
