@@ -2,18 +2,22 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * UNIPORT BASIC QUESTION BANK — CHEMISTRY (QUESTIONS 1–200)
+ * UNIPORT BASIC QUESTION BANK — CHEMISTRY (QUESTIONS 1–300)
  * Covers:
  * - Set 1 (Q1–100):   Separation, Atomic Structure, Bonding, Mole Concept, Gas Laws,
  *                     Acids/Bases/Salts, Rates & Equilibrium, Non-Metals, Metals, Organic & Industry
  * - Set 2 (Q101–200): Separation & Stoichiometry, Gas Laws & Kinetic Theory, Atomic Structure & Bonding,
  *                     Nuclear & Environmental Chemistry, Acids/Bases/Salts & Redox, Electrolysis,
  *                     Thermodynamics/Rates/Equilibrium, Organic & Industrial Chemistry
+ * - Set 3 (Q201–300): Electrolysis (Principles & Electrolytes, Charge/Current & Faraday's First Law,
+ *                     Faraday's Second Law & Gas Volumes, Preferential Discharge & Industrial Extraction,
+ *                     Quantitative Calculations & Series Cells)
  */
 
 import type { BasicBankQuestion } from './basicEnglishBank';
+import { BASIC_CHEMISTRY_ELECTROLYSIS_ITEMS } from './basicChemistryElectrolysisBank';
 
-export const BASIC_CHEMISTRY_ITEMS: BasicBankQuestion[] = [
+const BASIC_CHEMISTRY_CORE_ITEMS: BasicBankQuestion[] = [
   // Section A: Separation Techniques and Purification (Q1–8)
   {
     id: 'basic_chem_1',
@@ -3252,4 +3256,9 @@ export const BASIC_CHEMISTRY_ITEMS: BasicBankQuestion[] = [
     answer: 'B',
     explanation: 'Addition polymerisation joins unsaturated monomers without losing atoms, whereas condensation polymerisation eliminates small molecules such as H₂O or HCl.',
   },
+];
+
+export const BASIC_CHEMISTRY_ITEMS: BasicBankQuestion[] = [
+  ...BASIC_CHEMISTRY_CORE_ITEMS,
+  ...BASIC_CHEMISTRY_ELECTROLYSIS_ITEMS,
 ];
