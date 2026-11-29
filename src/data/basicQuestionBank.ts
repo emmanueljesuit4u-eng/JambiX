@@ -15,7 +15,7 @@
  *                                  and Set 3 Q201–300 Gas Laws)
  * - Chemistry:      300 questions (18 syllabus topic clusters across Set 1 Q1–100, Set 2 Q101–200,
  *                                  and Set 3 Q201–300 Electrolysis)
- * - Mathematics:    500 questions (14 syllabus topic clusters across Set 1 Q1–100, Set 2 Q101–200,
+ * - Mathematics:    500 questions (17 syllabus topic clusters across Set 1 Q1–100, Set 2 Q101–200,
  *                                  Set 3 Q201–300 Calculus, and Set 4 Q301–500 MTH 010.1 Fractions/Approximations & Measurement)
  *
  * Balanced Topic Distribution & Unseen Exhaustion During Tests:
@@ -146,9 +146,12 @@ type AnyBasicItem = BasicBankQuestion | BasicBiologyItem;
 
 /**
  * Resolves a fine-grained syllabus cluster key for balanced round-robin sampling.
- * In particular, refines Use of English's 60-item "Lexis and Structure" block into
- * distinct Lexis, Grammar & Concord, and Idioms/Figurative clusters so all 5 branches
- * of English are sampled evenly (4 each in a 20-Q test, 2 each in a 10-Q test).
+ * - Refines Use of English's 60-item "Lexis and Structure" block into distinct Lexis,
+ *   Grammar & Concord, and Idioms/Figurative clusters so all 5 branches are sampled evenly.
+ * - Refines Mathematics' 126-item "Calculus" block into 4 balanced syllabus clusters
+ *   (Limits & Differentiation, Applications of Differentiation, Indefinite & Substitution
+ *   Integration, Definite Integration & Area Under Curves) so Mathematics round-robins
+ *   evenly across 17 topic clusters without clustering Calculus at the end of a cycle.
  */
 export function getEffectiveTopicCluster(
   item: AnyBasicItem,
@@ -171,6 +174,39 @@ export function getEffectiveTopicCluster(
       return 'Idioms & Figurative Expressions';
     }
     return 'Grammar, Concord & Sentence Structure';
+  }
+  if (subjectLabel === 'Mathematics' && item.topicCluster === 'Calculus') {
+    const topicLower = (item.topic || '').toLowerCase();
+    if (
+      topicLower.includes('definite integration') ||
+      topicLower.includes('area under') ||
+      topicLower.includes('area between')
+    ) {
+      return 'Calculus: Definite Integration & Area Under Curves';
+    }
+    if (
+      topicLower.includes('integration') ||
+      topicLower.includes('substitution') ||
+      topicLower.includes('curve from gradient')
+    ) {
+      return 'Calculus: Indefinite & Substitution Integration';
+    }
+    if (
+      topicLower.includes('stationary') ||
+      topicLower.includes('maxima') ||
+      topicLower.includes('minima') ||
+      topicLower.includes('gradient') ||
+      topicLower.includes('tangent') ||
+      topicLower.includes('normal') ||
+      topicLower.includes('optimisation') ||
+      topicLower.includes('optimization') ||
+      topicLower.includes('rate') ||
+      topicLower.includes('kinematics') ||
+      topicLower.includes('application')
+    ) {
+      return 'Calculus: Applications of Differentiation';
+    }
+    return 'Calculus: Limits & Differentiation';
   }
   return item.topicCluster || 'General';
 }
@@ -306,13 +342,39 @@ function pickBalancedFromSubject(
 
   const clusterVisits = getBasicSubjectClusterVisits(subjectLabel);
   const clusterKeys = buildRoundRobinClusterOrder(clusterMeta, clusterVisits);
+  const lastRunSigs = getBasicLastRunSubjectSignatures(subjectLabel);
+  const pickedCountByCluster: Record<string, number> = {};
 
-  // 3A. Pass 1 — Strict Unseen Cluster Round-Robin:
-  //     Round-robins across every cluster that still has unseen questions until target is met
-  //     or all unseen questions in this subject are 100% exhausted.
+  // 3A. Pass 1A — Strict Unseen Cluster Round-Robin (skipping immediate prior test's items):
+  //     Round-robins across every cluster with unseen questions while avoiding back-to-back
+  //     repeats after a clean cycle reset.
   const rounds: { item: AnyBasicItem; cluster: string }[][] = [];
   let totalPicked = 0;
 
+  while (totalPicked < target) {
+    const currentRound: { item: AnyBasicItem; cluster: string }[] = [];
+    for (const cKey of clusterKeys) {
+      if (totalPicked >= target) break;
+      const pool = unseenPools[cKey];
+      const nextIdx = pool.findIndex((item) => {
+        const sig = getBasicQuestionSignature(item.text, item.options);
+        return !localUsed.has(sig) && !globalSessionUsed.has(sig) && !lastRunSigs.has(sig);
+      });
+      if (nextIdx !== -1) {
+        const [pickedItem] = pool.splice(nextIdx, 1);
+        const sig = getBasicQuestionSignature(pickedItem.text, pickedItem.options);
+        localUsed.add(sig);
+        globalSessionUsed.add(sig);
+        pickedCountByCluster[cKey] = (pickedCountByCluster[cKey] || 0) + 1;
+        currentRound.push({ item: pickedItem, cluster: cKey });
+        totalPicked++;
+      }
+    }
+    if (currentRound.length === 0) break;
+    rounds.push(currentRound);
+  }
+
+  // 3B. Pass 1B — Remaining Unseen Cluster Round-Robin (only if unseen pool overlapped lastRunSigs):
   while (totalPicked < target) {
     const currentRound: { item: AnyBasicItem; cluster: string }[] = [];
     for (const cKey of clusterKeys) {
@@ -327,6 +389,7 @@ function pickBalancedFromSubject(
         const sig = getBasicQuestionSignature(pickedItem.text, pickedItem.options);
         localUsed.add(sig);
         globalSessionUsed.add(sig);
+        pickedCountByCluster[cKey] = (pickedCountByCluster[cKey] || 0) + 1;
         currentRound.push({ item: pickedItem, cluster: cKey });
         totalPicked++;
       }
@@ -335,54 +398,71 @@ function pickBalancedFromSubject(
     rounds.push(currentRound);
   }
 
-  const lastRunSigs = getBasicLastRunSubjectSignatures(subjectLabel);
-
-  // 3B. Pass 2 — Wrap-Around Seen Cluster Round-Robin (ONLY when all unseen questions are exhausted):
-  //     Round-robins across seen pools while skipping immediate prior test's questions (`lastRunSigs`)
-  //     so consecutive Basic exams never repeat questions back-to-back even when mixing 50-Q and 100-Q tests.
-  while (totalPicked < target) {
-    const currentRound: { item: AnyBasicItem; cluster: string }[] = [];
-    for (const cKey of clusterKeys) {
-      if (totalPicked >= target) break;
-      const pool = seenPools[cKey];
-      const nextIdx = pool.findIndex((item) => {
-        const sig = getBasicQuestionSignature(item.text, item.options);
-        return !localUsed.has(sig) && !globalSessionUsed.has(sig) && !lastRunSigs.has(sig);
-      });
-      if (nextIdx !== -1) {
-        const [pickedItem] = pool.splice(nextIdx, 1);
-        const sig = getBasicQuestionSignature(pickedItem.text, pickedItem.options);
-        localUsed.add(sig);
-        globalSessionUsed.add(sig);
-        currentRound.push({ item: pickedItem, cluster: cKey });
-        totalPicked++;
-      }
+  // 3C. Pass 2 — Wrap-Around Seen Cluster Round-Robin (ONLY when all unseen questions are exhausted):
+  //     Prioritizes clusters NOT yet sampled in Pass 1 of this test so even mid-test wrap-around
+  //     drills stay evenly balanced across all topic clusters while skipping `lastRunSigs`.
+  if (totalPicked < target) {
+    const wrapAroundVisits: Record<string, number> = {};
+    for (const meta of clusterMeta) {
+      const pickedHere = pickedCountByCluster[meta.key] || 0;
+      const priorVisits = clusterVisits[meta.key] || 0;
+      wrapAroundVisits[meta.key] = pickedHere * 10000 + priorVisits;
     }
-    if (currentRound.length === 0) break;
-    rounds.push(currentRound);
-  }
+    const wrapAroundClusterKeys = buildRoundRobinClusterOrder(
+      clusterMeta.map((m) => ({
+        key: m.key,
+        partGroup: m.partGroup,
+        hasUnseen: (pickedCountByCluster[m.key] || 0) === 0,
+      })),
+      wrapAroundVisits
+    );
 
-  // 3C. Pass 3 — Final Safety Net (only if total pool size < target + lastRunSigs)
-  while (totalPicked < target) {
-    const currentRound: { item: AnyBasicItem; cluster: string }[] = [];
-    for (const cKey of clusterKeys) {
-      if (totalPicked >= target) break;
-      const pool = seenPools[cKey];
-      const nextIdx = pool.findIndex((item) => {
-        const sig = getBasicQuestionSignature(item.text, item.options);
-        return !localUsed.has(sig) && !globalSessionUsed.has(sig);
-      });
-      if (nextIdx !== -1) {
-        const [pickedItem] = pool.splice(nextIdx, 1);
-        const sig = getBasicQuestionSignature(pickedItem.text, pickedItem.options);
-        localUsed.add(sig);
-        globalSessionUsed.add(sig);
-        currentRound.push({ item: pickedItem, cluster: cKey });
-        totalPicked++;
+    while (totalPicked < target) {
+      const currentRound: { item: AnyBasicItem; cluster: string }[] = [];
+      for (const cKey of wrapAroundClusterKeys) {
+        if (totalPicked >= target) break;
+        const pool = seenPools[cKey];
+        const nextIdx = pool.findIndex((item) => {
+          const sig = getBasicQuestionSignature(item.text, item.options);
+          return !localUsed.has(sig) && !globalSessionUsed.has(sig) && !lastRunSigs.has(sig);
+        });
+        if (nextIdx !== -1) {
+          const [pickedItem] = pool.splice(nextIdx, 1);
+          const sig = getBasicQuestionSignature(pickedItem.text, pickedItem.options);
+          localUsed.add(sig);
+          globalSessionUsed.add(sig);
+          pickedCountByCluster[cKey] = (pickedCountByCluster[cKey] || 0) + 1;
+          currentRound.push({ item: pickedItem, cluster: cKey });
+          totalPicked++;
+        }
       }
+      if (currentRound.length === 0) break;
+      rounds.push(currentRound);
     }
-    if (currentRound.length === 0) break;
-    rounds.push(currentRound);
+
+    // 3D. Pass 3 — Final Safety Net (only if total pool size < target + lastRunSigs)
+    while (totalPicked < target) {
+      const currentRound: { item: AnyBasicItem; cluster: string }[] = [];
+      for (const cKey of wrapAroundClusterKeys) {
+        if (totalPicked >= target) break;
+        const pool = seenPools[cKey];
+        const nextIdx = pool.findIndex((item) => {
+          const sig = getBasicQuestionSignature(item.text, item.options);
+          return !localUsed.has(sig) && !globalSessionUsed.has(sig);
+        });
+        if (nextIdx !== -1) {
+          const [pickedItem] = pool.splice(nextIdx, 1);
+          const sig = getBasicQuestionSignature(pickedItem.text, pickedItem.options);
+          localUsed.add(sig);
+          globalSessionUsed.add(sig);
+          pickedCountByCluster[cKey] = (pickedCountByCluster[cKey] || 0) + 1;
+          currentRound.push({ item: pickedItem, cluster: cKey });
+          totalPicked++;
+        }
+      }
+      if (currentRound.length === 0) break;
+      rounds.push(currentRound);
+    }
   }
 
   // 4. Shuffle within each round while preventing back-to-back same-cluster questions across round boundaries
@@ -488,7 +568,8 @@ export function recordBasicSubjectProgress(
   pickedQuestions: VerifiedQuestion[],
   existingSet?: Set<string>
 ): Set<string> {
-  const nextSeen = new Set<string>(existingSet ?? getBasicSeenSignatures());
+  const prevSeen = new Set<string>(existingSet ?? getBasicSeenSignatures());
+  const nextSeen = new Set<string>(prevSeen);
 
   const pickedBySubject = new Map<string, Set<string>>();
   for (const q of pickedQuestions) {
@@ -541,13 +622,18 @@ export function recordBasicSubjectProgress(
       for (const sig of subjectSigs) {
         nextSeen.delete(sig);
       }
+      // Only carry over wrap-around items (already in prevSeen before this run) into the new cycle.
+      // Items that were unseen before this run just completed the old cycle and stay available for
+      // the new cycle, while `lastRunMap` prevents them from repeating back-to-back on the very next test.
       const resetVisits: Record<string, number> = {};
       if (currentRunSigs) {
         for (const sig of currentRunSigs) {
-          nextSeen.add(sig);
-          const cKey = sigToCluster.get(sig);
-          if (cKey) {
-            resetVisits[cKey] = (resetVisits[cKey] || 0) + 1;
+          if (prevSeen.has(sig)) {
+            nextSeen.add(sig);
+            const cKey = sigToCluster.get(sig);
+            if (cKey) {
+              resetVisits[cKey] = (resetVisits[cKey] || 0) + 1;
+            }
           }
         }
       }
