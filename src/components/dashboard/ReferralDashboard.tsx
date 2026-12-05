@@ -56,7 +56,7 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
   }, [authUid, user.email, user.identifier, user.name]);
 
   const referralLink = useMemo(() => {
-    return `https://jambi-x.vercel.app/${encodeURIComponent(referrerId)}`;
+    return `https://jambi-x.vercel.app/?ref=${encodeURIComponent(referrerId)}`;
   }, [referrerId]);
 
   useEffect(() => {

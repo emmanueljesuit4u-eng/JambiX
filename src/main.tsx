@@ -33,6 +33,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
+import { getWindowAccessGuard } from './lib/accessGuard.ts';
 import './index.css';
 
 // 1. Mount React App immediately so UI renders with zero blocking
@@ -47,8 +48,13 @@ if (rootEl) {
   );
 }
 
-// 2. Register PWA service worker safely in production with immediate update delivery
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
+// 2. Register PWA service worker safely in production only on verified origins/routes
+if (
+  typeof window !== 'undefined' &&
+  'serviceWorker' in navigator &&
+  import.meta.env.PROD &&
+  getWindowAccessGuard().allowed
+) {
   window.addEventListener('load', () => {
     // Only reload when replacing an existing controller (avoid reloading on first-time SW install)
     const hadController = Boolean(navigator.serviceWorker.controller);

@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <script>
       (function() {
+        // Early origin & HTTPS guard for official production host
+        try {
+          var h = (window.location.hostname || '').toLowerCase();
+          if (h === 'jambi-x.vercel.app' && window.location.protocol !== 'https:') {
+            window.location.replace('https://jambi-x.vercel.app/');
+            return;
+          }
+        } catch (e0) {}
+
         // Global error suppression for fetch property setter issues and benign Firestore offline timeout heuristics
         var isIgnoredError = function(msg) {
           if (!msg) return false;
@@ -124,9 +133,11 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="canonical" href="https://jambi-x.vercel.app/" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
     <!-- Open Graph / Social Sharing -->
+    <meta property="og:url" content="https://jambi-x.vercel.app/" />
     <meta property="og:title" content="JAMBiX – UTME Preparation" />
     <meta property="og:description" content="Comprehensive Nigerian JAMB/UTME preparation app: CBT simulator, authentic 1978–2026 past questions, and offline practice." />
     <meta property="og:type" content="website" />

@@ -3,32 +3,83 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { NetworkProvider } from './context/NetworkContext';
 import { ActivationProvider } from './context/ActivationContext';
 import { AuthContainer } from './components/auth/AuthContainer';
 import { AdminDashboard } from './components/admin/AdminDashboard';
+import { UnauthorizedAccessScreen } from './components/common/UnauthorizedAccessScreen';
+import {
+  AccessGuardResult,
+  OFFICIAL_APP_URL,
+  getWindowAccessGuard,
+  isAllowedAppPath,
+  normalizeAppPath,
+} from './lib/accessGuard';
 
 export default function App() {
-  const [currentPath, setCurrentPath] = useState<string>(() => window.location.pathname);
+  const [guardResult, setGuardResult] = useState<AccessGuardResult>(() =>
+    getWindowAccessGuard()
+  );
 
-  useEffect(() => {
-    const handleLocationChange = () => {
-      setCurrentPath(window.location.pathname);
-    };
-
-    window.addEventListener('popstate', handleLocationChange);
-    return () => window.removeEventListener('popstate', handleLocationChange);
+  const syncAccessGuard = useCallback(() => {
+    const next = getWindowAccessGuard();
+    if (next.reason === 'insecure_protocol') {
+      try {
+        window.location.replace(OFFICIAL_APP_URL);
+      } catch {
+        // Fallback to blocked UI if redirect is prevented
+      }
+    }
+    if (next.allowed && window.location.pathname === '/index.html') {
+      window.history.replaceState({}, '', '/' + (window.location.search || ''));
+    }
+    setGuardResult(next);
   }, []);
 
-  const navigateTo = (path: string) => {
-    window.history.pushState({}, '', path);
-    setCurrentPath(path);
-  };
+  useEffect(() => {
+    syncAccessGuard();
+    window.addEventListener('popstate', syncAccessGuard);
+    window.addEventListener('hashchange', syncAccessGuard);
+    return () => {
+      window.removeEventListener('popstate', syncAccessGuard);
+      window.removeEventListener('hashchange', syncAccessGuard);
+    };
+  }, [syncAccessGuard]);
 
-  const isAdminRoute = currentPath === '/admin' || currentPath.startsWith('/admin/');
+  const navigateTo = useCallback((path: string) => {
+    if (!isAllowedAppPath(path)) {
+      window.history.replaceState({}, '', '/');
+      setGuardResult(getWindowAccessGuard());
+      return;
+    }
+    const normalized = normalizeAppPath(path);
+    window.history.pushState({}, '', normalized);
+    setGuardResult(getWindowAccessGuard());
+  }, []);
+
+  // Hard block: do not mount auth, dashboard, or data providers on unauthorized origins, iframes, or paths
+  if (!guardResult.allowed) {
+    return (
+      <UnauthorizedAccessScreen
+        result={guardResult}
+        onReturnToPreviewRoot={
+          guardResult.isPreviewRuntime
+            ? () => {
+                window.history.replaceState({}, '', '/');
+                setGuardResult(getWindowAccessGuard());
+              }
+            : undefined
+        }
+      />
+    );
+  }
+
+  const isAdminRoute =
+    guardResult.normalizedPath === '/admin' ||
+    guardResult.normalizedPath === '/admin/signup';
 
   return (
     <ThemeProvider>
@@ -46,5 +97,3 @@ export default function App() {
     </ThemeProvider>
   );
 }
-
-

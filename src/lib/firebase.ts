@@ -20,6 +20,7 @@ import {
   setLogLevel,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { getWindowAccessGuard, OFFICIAL_APP_URL } from './accessGuard';
 
 const app = initializeApp(firebaseConfig);
 
@@ -72,6 +73,9 @@ setPersistence(auth, inMemoryPersistence).catch((err) => {
 export const googleProvider = new GoogleAuthProvider();
 
 export async function signInWithGoogle() {
+  if (!getWindowAccessGuard().allowed) {
+    throw new Error(`Authentication is only permitted via the official link: ${OFFICIAL_APP_URL}`);
+  }
   return await signInWithPopup(auth, googleProvider);
 }
 

@@ -23,6 +23,7 @@ import {
   getPendingReferralCode,
   savePendingReferralCode,
 } from '../../lib/firestoreService';
+import { getValidatedReferralFromSearch } from '../../lib/accessGuard';
 
 export type ScreenType = 'signup' | 'login' | 'forgot_password';
 
@@ -38,17 +39,7 @@ export const AuthContainer: React.FC = () => {
   } = useAuth();
   const [detectedReferralCode] = useState<string>(() => {
     try {
-      const reservedPaths = new Set(['', 'admin', 'login', 'signup', 'forgot-password', 'index.html']);
-      const segments = window.location.pathname.split('/').filter(Boolean);
-      const rawSegment = segments.length === 1 ? decodeURIComponent(segments[0]).trim() : '';
-      const pathCode =
-        rawSegment &&
-        !reservedPaths.has(rawSegment.toLowerCase()) &&
-        /^[a-zA-Z0-9_\-]{3,128}$/.test(rawSegment)
-          ? rawSegment
-          : null;
-      const queryCode = new URLSearchParams(window.location.search).get('ref')?.trim() || null;
-      const refCode = pathCode || queryCode;
+      const refCode = getValidatedReferralFromSearch(window.location.search);
       if (refCode) {
         savePendingReferralCode(refCode);
         return refCode;
