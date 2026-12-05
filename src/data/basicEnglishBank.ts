@@ -2,12 +2,18 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * UNIPORT BASIC QUESTION BANK — USE OF ENGLISH (QUESTIONS 1–200)
+ * UNIPORT BASIC QUESTION BANK — USE OF ENGLISH (QUESTIONS 1–300)
  * Covers:
  * - Set 1 (Q1–100):   Comprehension & Summary, Lexis & Structure, Oral Forms
  * - Set 2 (Q101–200): Tough UTME-Style Comprehension Skills, Lexis & Structure (Synonyms,
  *                     Antonyms, Idioms, Grammar/Concord/Sentence Structure), and Oral Forms
+ * - Set 3 (Q201–300): Verbs (8 topic clusters: Meaning & Characteristics, Main & Auxiliary,
+ *                     Modal Auxiliaries, Transitive/Intransitive/Linking, Regular/Irregular/
+ *                     Finite/Non-finite, Dynamic/Stative/Phrasal/Causative, Forms/Tense/Aspect,
+ *                     Voice/Mood/Agreement)
  */
+
+import { BASIC_ENGLISH_VERBS_ITEMS } from './basicEnglishVerbsBank';
 
 export interface BasicBankQuestion {
   id: string;
@@ -26,7 +32,7 @@ export interface BasicBankQuestion {
   explanation: string;
 }
 
-export const BASIC_ENGLISH_ITEMS: BasicBankQuestion[] = [
+const BASIC_ENGLISH_CORE_ITEMS: BasicBankQuestion[] = [
   // Section A: Comprehension and Summary (Q1–20)
   {
     id: 'basic_eng_1',
@@ -3253,4 +3259,9 @@ export const BASIC_ENGLISH_ITEMS: BasicBankQuestion[] = [
     answer: 'B',
     explanation: 'The stress identifies the person who performed the action and distinguishes that person from others.',
   },
+];
+
+export const BASIC_ENGLISH_ITEMS: BasicBankQuestion[] = [
+  ...BASIC_ENGLISH_CORE_ITEMS,
+  ...BASIC_ENGLISH_VERBS_ITEMS,
 ];

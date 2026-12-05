@@ -158,6 +158,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     (isInitialBasic ? (initialBasicMode === 'basic_50' ? 25 : 45) : isInitialLekki ? 20 : 120) * 60
   );
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
+  const [showBasicExitConfirm, setShowBasicExitConfirm] = useState(false);
 
   // Completed Test State
   const [testCompleted, setTestCompleted] = useState<{
@@ -185,6 +186,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     setSelectedAnswers({});
     setActiveQuestions([]);
     setIsSubjectSelectionMenuOpen(false);
+    setShowBasicExitConfirm(false);
 
     const titleLower = (testTitle || '').toLowerCase();
     const typeLower = (testType || '').toLowerCase();
@@ -431,6 +433,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     setReviewSubjectFilter('All');
     setReviewStatusFilter('All');
     setTestCompleted(null);
+    setShowBasicExitConfirm(false);
     setTestStarted(true);
 
     // Record question IDs and signatures per subject bucket so round-robin cycles reset cleanly
@@ -572,7 +575,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
 
   // Official JAMB 8-key keyboard navigation (A, B, C, D, N, P, R, S)
   useEffect(() => {
-    if (!isOpen || !testStarted || testCompleted) return;
+    if (!isOpen || !testStarted || testCompleted || showBasicExitConfirm) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (['input', 'textarea', 'select'].includes((e.target as HTMLElement).tagName.toLowerCase())) {
@@ -611,12 +614,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, testStarted, testCompleted, currentQuestionIndex, activeQuestions.length]);
+  }, [isOpen, testStarted, testCompleted, showBasicExitConfirm, currentQuestionIndex, activeQuestions.length]);
 
   // Submit and grade the test
   const submitExam = async () => {
     if (isSubmittingRef.current || testCompleted) return;
     isSubmittingRef.current = true;
+    setShowBasicExitConfirm(false);
     const grade = calculateJambGrade(activeQuestions, selectedAnswers);
     const testId = `test_${Date.now()}`;
     const timeSpent = duration * 60 - timeLeftSeconds;
@@ -810,6 +814,11 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
             )}
             <button
               onClick={() => {
+                if (isCurrentBasicTest && testStarted && !testCompleted) {
+                  setShowBasicExitConfirm(true);
+                  return;
+                }
+                setShowBasicExitConfirm(false);
                 setIsCalculatorOpen(false);
                 onClose();
               }}
@@ -1871,6 +1880,50 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
           </div>
         )}
       </div>
+
+      {/* Basic Tab In-Test Exit Confirmation Popup */}
+      {isCurrentBasicTest && testStarted && !testCompleted && showBasicExitConfirm && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="basic-exit-confirm-title"
+        >
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl p-6 text-center space-y-5">
+            <div className="space-y-2">
+              <h4
+                id="basic-exit-confirm-title"
+                className="text-lg font-extrabold text-slate-900 dark:text-white"
+              >
+                Are you sure you want to exit?
+              </h4>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Your current test progress will not be saved if you leave now.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowBasicExitConfirm(false);
+                  setIsCalculatorOpen(false);
+                  onClose();
+                }}
+                className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                Exit
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowBasicExitConfirm(false)}
+                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                Stay
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Official Draggable JAMB CBT On-Screen Calculator */}
       <JambCalculator
