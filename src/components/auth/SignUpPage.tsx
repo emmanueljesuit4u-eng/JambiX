@@ -30,7 +30,9 @@ import {
   saveUserProfile,
   getPendingReferralCode,
   recordStudentReferral,
+  type UserProfileData,
 } from '../../lib/firestoreService';
+import { useAuth } from '../../context/AuthContext';
 
 interface SignUpPageProps {
   onNavigateToLogin: (emailPrefill?: string) => void;
@@ -75,14 +77,20 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
+  const { setStudentProfile } = useAuth();
+
   // Touched states for inline error display
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionFeedback, setSubmissionFeedback] = useState<string | null>(null);
+  const [signUpNotice, setSignUpNotice] = useState<{
+    message: string;
+    showLoginAction?: boolean;
+  } | null>(null);
 
   // Password strength calculation
-  const hasMinLength = password.length >= 8;
+  const hasMinLength = password.length >= 6;
   const hasNumber = /\d/.test(password);
   const hasLetter = /[a-zA-Z]/.test(password);
   const hasSpecial = /[^A-Za-z0-9]/.test(password) || /[A-Z]/.test(password);
@@ -103,6 +111,20 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   const isConfirming = confirmPassword.length > 0;
   const passwordsMatch = password.length > 0 && confirmPassword === password;
 
+  const normalizePhoneNumber = (raw: string): string => {
+    const stripped = raw.replace(/[\s\-().]/g, '');
+    if (/^[789]\d{9}$/.test(stripped)) {
+      return `0${stripped}`;
+    }
+    if (/^\+?2340[789]\d{9}$/.test(stripped)) {
+      return `0${stripped.replace(/^\+?2340/, '')}`;
+    }
+    if (/^\+?234[789]\d{9}$/.test(stripped)) {
+      return `0${stripped.replace(/^\+?234/, '')}`;
+    }
+    return stripped;
+  };
+
   // Validation function
   const validateField = (field: string, value: string) => {
     let error = '';
@@ -111,10 +133,8 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
       const trimmed = value.trim();
       if (!trimmed) {
         error = 'Full name is required';
-      } else if (trimmed.length < 3) {
-        error = 'Full name must be at least 3 characters';
-      } else if (!trimmed.includes(' ')) {
-        error = 'Please enter both your first and last name';
+      } else if (trimmed.length < 2) {
+        error = 'Full name must be at least 2 characters';
       }
     }
 
@@ -129,22 +149,20 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
     }
 
     if (field === 'phoneNumber') {
-      const trimmed = value.replace(/\s+/g, '');
-      const phoneRegex = /^(\+?234|0)[789][01]\d{8}$/;
-      if (!trimmed) {
+      const stripped = value.replace(/[\s\-().]/g, '');
+      const validPhoneRegex = /^\+?\d{7,15}$/;
+      if (!stripped) {
         error = 'Phone number is required';
-      } else if (!phoneRegex.test(trimmed)) {
-        error = 'Enter a valid Nigerian phone number (e.g. 08012345678 or +234...)';
+      } else if (!validPhoneRegex.test(stripped)) {
+        error = 'Enter a valid phone number (e.g. 08012345678 or 8012345678)';
       }
     }
 
     if (field === 'password') {
       if (!value) {
         error = 'Password is required';
-      } else if (value.length < 8) {
-        error = 'Password must be at least 8 characters';
-      } else if (!/\d/.test(value)) {
-        error = 'Include at least one number';
+      } else if (value.length < 6) {
+        error = 'Password must be at least 6 characters';
       }
     }
 
@@ -199,10 +217,11 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
 
     setIsSubmitting(true);
     setSubmissionFeedback(null);
+    setSignUpNotice(null);
 
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanName = fullName.trim();
-    const cleanPhone = phoneNumber.trim();
+    const cleanEmail = email.trim().toLowerCase().slice(0, 100);
+    const cleanName = fullName.trim().slice(0, 120);
+    const cleanPhone = normalizePhoneNumber(phoneNumber.trim()).slice(0, 30);
 
     // 1. Instantly register in cloud activation registry so Admin Dashboard catches it live
     getOrCreateAccountActivation(cleanEmail).catch((err) =>
@@ -213,11 +232,31 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
     (async () => {
       try {
         let userCred;
+        let emailAlreadyRegistered = false;
         try {
           userCred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
         } catch (err: any) {
-          if (err.code === 'auth/email-already-in-use') {
-            userCred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+          if (err?.code === 'auth/email-already-in-use') {
+            emailAlreadyRegistered = true;
+            try {
+              userCred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+            } catch (signInErr: any) {
+              const code = signInErr?.code || '';
+              if (
+                code === 'auth/wrong-password' ||
+                code === 'auth/invalid-credential' ||
+                code === 'auth/invalid-login-credentials'
+              ) {
+                setIsSubmitting(false);
+                setSignUpNotice({
+                  message:
+                    'An account with this email already exists. Please log in with your existing password.',
+                  showLoginAction: true,
+                });
+                return;
+              }
+              throw signInErr;
+            }
           } else {
             throw err;
           }
@@ -226,32 +265,46 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
         const user = userCred.user;
         await updateProfile(user, { displayName: cleanName }).catch(() => {});
 
-        // Save authoritative Firestore User Profile
-        await saveUserProfile({
+        const nowMs = Date.now();
+        const profileData: UserProfileData = {
           id: user.uid,
           email: cleanEmail,
           fullName: cleanName,
           phoneNumber: cleanPhone,
           targetScore: 320,
           preferredInstitution: 'University of Lagos (UNILAG)',
-          registeredAt: Date.now(),
+          registeredAt: nowMs,
           isActivated: true,
           isEmailVerified: true,
-        });
+        };
+
+        // Immediately sync in-memory profile so StudentDashboard displays the student's real full name
+        setStudentProfile(profileData);
 
         const activeRef = referralCode || getPendingReferralCode();
+        const cloudSyncTasks: Promise<unknown>[] = [saveUserProfile(profileData)];
         if (activeRef) {
-          await recordStudentReferral(activeRef, cleanName, cleanEmail);
+          cloudSyncTasks.push(recordStudentReferral(activeRef, cleanName, cleanEmail));
         }
+
+        // Wait up to 4s for cloud writes so sign-up never hangs on slow mobile connections
+        await Promise.race([
+          Promise.allSettled(cloudSyncTasks),
+          new Promise((resolve) => setTimeout(resolve, 4000)),
+        ]);
 
         saveActivationRecord({
           userEmail: cleanEmail,
-          registeredAt: Date.now(),
+          registeredAt: nowMs,
           isActivated: true,
         });
 
         setIsSubmitting(false);
-        setSubmissionFeedback('Account created successfully! Welcome to JambiX.');
+        setSubmissionFeedback(
+          emailAlreadyRegistered
+            ? 'Welcome back! Signed in to your JambiX account.'
+            : 'Account created successfully! Welcome to JambiX.'
+        );
 
         onSignUpSuccess({
           name: cleanName,
@@ -259,29 +312,38 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
         });
       } catch (err: any) {
         setIsSubmitting(false);
-        let errorMsg = 'Failed to create account. Please check your network and try again.';
-        if (err.code === 'auth/weak-password') {
-          errorMsg = 'Password must be at least 6 characters.';
-        } else if (err.code === 'auth/invalid-email') {
-          errorMsg = 'Please enter a valid email address.';
-        } else if (err.code === 'auth/wrong-password') {
-          errorMsg = 'An account with this email exists, but the password was incorrect.';
-        } else if (err.message) {
-          errorMsg = err.message;
+        const code = err?.code || '';
+        if (code === 'auth/weak-password') {
+          setErrors((prev) => ({ ...prev, password: 'Password must be at least 6 characters.' }));
+        } else if (code === 'auth/invalid-email') {
+          setErrors((prev) => ({ ...prev, email: 'Please enter a valid email address.' }));
+        } else if (code === 'auth/too-many-requests') {
+          setSignUpNotice({
+            message: 'Too many attempts right now. Please wait a moment and try again.',
+          });
+        } else if (code === 'auth/network-request-failed') {
+          setSignUpNotice({
+            message: 'Unable to reach the server. Please check your internet connection and try again.',
+          });
+        } else {
+          setSignUpNotice({
+            message: 'We could not complete your sign-up right now. Please check your details and try again.',
+          });
         }
-        setErrors((prev) => ({ ...prev, email: errorMsg }));
       }
     })();
   };
 
-  // Demo autofill for rapid testing
+  // Demo autofill for rapid testing (unique email so repeated tests never collide)
   const handleAutofillDemo = () => {
+    const suffix = Math.floor(10000 + Math.random() * 90000);
     setFullName('Chukwudi Adeleke');
-    setEmail('adeleke.chukwudi@gmail.com');
+    setEmail(`chukwudi.demo${suffix}@jambix.ng`);
     setPhoneNumber('08031234567');
     setPassword('JambMaster2026!');
     setConfirmPassword('JambMaster2026!');
     setErrors({});
+    setSignUpNotice(null);
   };
 
   return (
@@ -308,6 +370,27 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Sign-up notice banner (e.g. existing email or network retry) */}
+      {signUpNotice && (
+        <div className="mb-4 p-4 bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/80 rounded-xl text-amber-900 dark:text-amber-200 text-xs space-y-2.5 animate-in fade-in">
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <span className="leading-snug font-medium">{signUpNotice.message}</span>
+          </div>
+          {signUpNotice.showLoginAction && (
+            <div className="pt-2 border-t border-amber-200/80 dark:border-amber-800/60 flex justify-end">
+              <button
+                type="button"
+                onClick={() => onNavigateToLogin(email.trim())}
+                className="inline-flex items-center justify-center px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
+              >
+                Log In Instead
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Success notification banner */}
       {submissionFeedback && (
@@ -383,6 +466,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
+                  if (signUpNotice) setSignUpNotice(null);
                   if (touched.email) {
                     setErrors((prev) => ({
                       ...prev,
@@ -480,7 +564,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
                 id={`${formId}-password`}
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="new-password"
-                placeholder="At least 8 characters"
+                placeholder="At least 6 characters"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -554,7 +638,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
                       {hasMinLength ? '✓' : '·'}
                     </span>
                     <span className={hasMinLength ? 'text-slate-700 dark:text-slate-200 font-medium' : ''}>
-                      8+ characters
+                      6+ characters
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">

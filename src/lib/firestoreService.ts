@@ -97,14 +97,56 @@ export async function saveUserProfile(profile: UserProfileData): Promise<void> {
   const targetId = auth.currentUser.uid;
   try {
     const userRef = doc(db, 'users', targetId);
-    const snap = await getDoc(userRef);
-    const existing = snap.exists() ? snap.data() : null;
+    let existing: Record<string, unknown> | null = null;
+    try {
+      const snap = await getDoc(userRef);
+      existing = snap.exists() ? (snap.data() as Record<string, unknown>) : null;
+    } catch {
+      existing = null;
+    }
+
+    const cleanEmail = (profile.email || auth.currentUser.email || 'student@jambix.ng')
+      .trim()
+      .toLowerCase()
+      .slice(0, 120);
+    const cleanFullName = (profile.fullName || auth.currentUser.displayName || cleanEmail.split('@')[0] || 'UTME Student')
+      .trim()
+      .slice(0, 120) || 'UTME Student';
 
     const payload: Record<string, unknown> = {
-      ...profile,
       id: targetId,
+      email: cleanEmail,
+      fullName: cleanFullName,
       updatedAt: serverTimestamp(),
     };
+
+    if (typeof profile.phoneNumber === 'string' && profile.phoneNumber.trim().length > 0) {
+      payload.phoneNumber = profile.phoneNumber.trim().slice(0, 30);
+    }
+    if (typeof profile.targetScore === 'number' && !Number.isNaN(profile.targetScore)) {
+      payload.targetScore = Math.min(400, Math.max(0, Math.round(profile.targetScore)));
+    }
+    if (typeof profile.preferredInstitution === 'string' && profile.preferredInstitution.trim().length > 0) {
+      payload.preferredInstitution = profile.preferredInstitution.trim().slice(0, 120);
+    }
+    if (typeof profile.registeredAt === 'number' && !Number.isNaN(profile.registeredAt)) {
+      payload.registeredAt = profile.registeredAt;
+    }
+    if (typeof profile.isActivated === 'boolean') {
+      payload.isActivated = profile.isActivated;
+    }
+    if (typeof profile.activatedAt === 'number' || typeof profile.activatedAt === 'string') {
+      payload.activatedAt = profile.activatedAt;
+    }
+    if (typeof profile.paymentReference === 'string' && profile.paymentReference.trim().length > 0) {
+      payload.paymentReference = profile.paymentReference.trim().slice(0, 120);
+    }
+    if (typeof profile.opayAccount === 'string' && profile.opayAccount.trim().length > 0) {
+      payload.opayAccount = profile.opayAccount.trim().slice(0, 120);
+    }
+    if (typeof profile.isEmailVerified === 'boolean') {
+      payload.isEmailVerified = profile.isEmailVerified;
+    }
 
     if (existing?.createdAt) {
       payload.createdAt = existing.createdAt;
@@ -366,8 +408,9 @@ export async function getOrCreateAccountActivation(
   email: string
 ): Promise<AccountActivationData | null> {
   if (!email) return null;
-  const cleanEmail = email.toLowerCase().trim();
+  const cleanEmail = email.toLowerCase().trim().slice(0, 100);
   const activationId = sanitizeActivationId(cleanEmail);
+  if (!activationId) return null;
 
   try {
     const actRef = doc(db, 'accountActivations', activationId);

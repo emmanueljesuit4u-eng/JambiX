@@ -20,7 +20,7 @@
       ]
     },
     {
-      "source": "/manifest.json",
+      "source": "/manifest.(json|webmanifest)",
       "headers": [
         {
           "key": "Content-Type",
@@ -71,7 +71,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|sw.js|manifest.json|favicon.svg|pwa-.*|apple-touch-icon.png|assets/).*)",
+      "source": "/((?!api/|sw\\.js|registerSW\\.js|workbox-.*\\.js|manifest\\.webmanifest|manifest\\.json|favicon\\.svg|pwa-.*|apple-touch-icon\\.png|assets/).*)",
       "destination": "/index.html"
     }
   ]

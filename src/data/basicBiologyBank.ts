@@ -3,13 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * UNIPORT BASIC BIOLOGY QUESTION BANK
- * 400 MULTIPLE-CHOICE BIOLOGY QUESTIONS ACROSS ALL SYLLABUS BRANCHES:
+ * 500 MULTIPLE-CHOICE BIOLOGY QUESTIONS ACROSS ALL SYLLABUS BRANCHES:
  * - Part 1 (Q1–100): Biological Organisation (Cells, Tissues, Organs, Systems, Colonial Life & Complexity)
  * - Part 2 (Q101–200): Vertebrates (Agnatha, Chondrichthyes, Osteichthyes, Amphibia, Reptilia, Aves, Mammalia)
  * - Part 3 (Q201–400): Invertebrates (Symmetry, Germ Layers, Coelom, Porifera, Coelenterata, Worms, Mollusca, Arthropoda, Echinodermata)
+ * - Part 4 (Q401–500): Animal Nutrition (Fundamentals, Carbohydrates, Proteins, Lipids, Vitamins, Minerals/Water/Roughage, Balanced Diet & Food Tests)
  */
 
 import type { VerifiedQuestion } from './verifiedTextbooks';
+import { BASIC_BIOLOGY_ANIMAL_NUTRITION_ITEMS } from './basicBiologyAnimalNutritionBank';
 
 export function getBasicQuestionSignature(
   text: string,
@@ -59,7 +61,11 @@ export function recordBasicSeenSignatures(signatures: string[]): void {
 export interface BasicBiologyItem {
   id: string;
   questionNumber: number;
-  part: 'Part 1: Biological Organisation' | 'Part 2: Vertebrates' | 'Part 3: Invertebrates';
+  part:
+    | 'Part 1: Biological Organisation'
+    | 'Part 2: Vertebrates'
+    | 'Part 3: Invertebrates'
+    | 'Part 4: Animal Nutrition';
   topicCluster: string;
   topic: string;
   text: string;
@@ -88,9 +94,17 @@ export const BASIC_BIOLOGY_TOPIC_CLUSTERS = [
   'Flatworms, Roundworms & Segmented Worms',
   'Arthropoda: Structure, Physiology & Classes',
   'Molluscs & Echinoderms',
+  'Animal Nutrition: Fundamentals & Digestion',
+  'Animal Nutrition: Carbohydrates & Caloric Deficiency',
+  'Animal Nutrition: Proteins & Kwashiorkor',
+  'Animal Nutrition: Fats and Oils (Lipids)',
+  'Animal Nutrition: Vitamins & Deficiency Diseases',
+  'Animal Nutrition: Mineral Salts, Water & Roughage',
+  'Animal Nutrition: Balanced Diet & Nutritional Needs',
+  'Animal Nutrition: Practical Biochemistry & Food Tests',
 ] as const;
 
-export const BASIC_BIOLOGY_ITEMS: BasicBiologyItem[] = [
+const BASIC_BIOLOGY_CORE_ITEMS: BasicBiologyItem[] = [
   // ============================================================================
   // PART 1: BIOLOGICAL ORGANISATION (QUESTIONS 1–100)
   // ============================================================================
@@ -6507,6 +6521,11 @@ export const BASIC_BIOLOGY_ITEMS: BasicBiologyItem[] = [
   },
 ];
 
+export const BASIC_BIOLOGY_ITEMS: BasicBiologyItem[] = [
+  ...BASIC_BIOLOGY_CORE_ITEMS,
+  ...BASIC_BIOLOGY_ANIMAL_NUTRITION_ITEMS,
+];
+
 function shuffleItems<T>(arr: T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -6520,10 +6539,11 @@ function shuffleItems<T>(arr: T[]): T[] {
  * Generates a balanced UNIPORT Basic Biology CBT mock exam (e.g., 100 or 50 questions).
  *
  * Balanced Topic Distribution During Tests:
- * Round-robins evenly across all 14 topic clusters spanning:
+ * Round-robins evenly across all 22 topic clusters spanning:
  * - Part 1: Biological Organisation
  * - Part 2: Vertebrates
  * - Part 3: Invertebrates
+ * - Part 4: Animal Nutrition
  * ensuring every 100- or 50-question CBT mock exam draws evenly from all branches
  * of the syllabus without clustering into any single topic or repeating within a session.
  */

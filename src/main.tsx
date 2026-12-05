@@ -4,7 +4,18 @@ if (typeof window !== 'undefined') {
   const origWarn = console.warn;
   const isIgnored = (args: unknown[]) => {
     const text = args
-      .map((a) => (typeof a === 'string' ? a : a instanceof Error ? a.message : (typeof a === 'object' && a !== null ? JSON.stringify(a) : String(a))))
+      .map((a) => {
+        if (typeof a === 'string') return a;
+        if (a instanceof Error) return a.message;
+        if (typeof a === 'object' && a !== null) {
+          try {
+            return JSON.stringify(a);
+          } catch {
+            return String(a);
+          }
+        }
+        return String(a);
+      })
       .join(' ');
     return text.includes('Could not reach Cloud Firestore backend') || text.includes("Backend didn't respond within 10 seconds");
   };
@@ -21,6 +32,7 @@ if (typeof window !== 'undefined') {
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
 import './index.css';
 
 // 1. Mount React App immediately so UI renders with zero blocking
@@ -28,7 +40,9 @@ const rootEl = document.getElementById('root');
 if (rootEl) {
   createRoot(rootEl).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </StrictMode>,
   );
 }

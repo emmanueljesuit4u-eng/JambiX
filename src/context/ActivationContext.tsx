@@ -104,7 +104,7 @@ export const ActivationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       isMounted = false;
       unsub();
     };
-  }, [userEmail]);
+  }, [userEmail, currentUser]);
 
   const isRestricted = false;
 

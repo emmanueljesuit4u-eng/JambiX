@@ -197,7 +197,7 @@ export const LogInPage: React.FC<LogInPageProps> = ({
           setRequiresSignUp(false);
           msg =
             'Network timeout contacting Firebase. Please check your internet connection and try again.';
-        } else if (err.message) {
+        } else if (err.message && !String(err.message).includes('Firebase:')) {
           msg = err.message;
         }
         setAuthError(msg);

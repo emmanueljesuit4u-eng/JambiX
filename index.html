@@ -9,7 +9,7 @@
         var isIgnoredError = function(msg) {
           if (!msg) return false;
           var s = typeof msg === 'string' ? msg : (msg && msg.message ? msg.message : String(msg));
-          return s.indexOf('fetch') !== -1 ||
+          return (s.indexOf('fetch') !== -1 && (s.indexOf('only a getter') !== -1 || s.indexOf('getter-only') !== -1)) ||
                  s.indexOf('Could not reach Cloud Firestore backend') !== -1 ||
                  s.indexOf("Backend didn't respond within 10 seconds") !== -1;
         };

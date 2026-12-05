@@ -25,6 +25,7 @@ import {
 interface AuthContextType {
   currentUser: User | null;
   studentProfile: UserProfileData | null;
+  setStudentProfile: React.Dispatch<React.SetStateAction<UserProfileData | null>>;
   loading: boolean;
   isExplicitlyAuthenticated: boolean;
   setIsExplicitlyAuthenticated: (val: boolean) => void;
@@ -35,6 +36,8 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+let hasInitializedBootSignOut = false;
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -48,10 +51,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   } | null>(null);
 
   useEffect(() => {
-    // Every time the site link is opened, require manual login instead of automatically opening
-    setIsExplicitlyAuthenticated(false);
-    setLocalStudentState(null);
-    fbSignOut(auth).catch(() => {});
+    // Only clear any lingering session once on initial page boot (never during active sign-up/login)
+    if (!hasInitializedBootSignOut) {
+      hasInitializedBootSignOut = true;
+      setIsExplicitlyAuthenticated(false);
+      setLocalStudentState(null);
+      if (auth.currentUser) {
+        fbSignOut(auth).catch(() => {});
+      }
+    }
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user && !user.isAnonymous) {
@@ -59,22 +67,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           const profile = await getUserProfile(user.uid);
           if (profile) {
-            setStudentProfile(profile);
+            setStudentProfile((prev) => {
+              // Preserve fresher locally-set profile if it belongs to the same user and has a real name
+              if (prev && prev.id === user.uid && prev.fullName && !profile.fullName) {
+                return { ...profile, fullName: prev.fullName };
+              }
+              return profile;
+            });
           } else {
             const targetEmail = user.email || 'student@jambix.ng';
-            const cloudAct = user.email ? await getOrCreateAccountActivation(targetEmail) : null;
-            const newProfile: UserProfileData = {
+            const fallbackProfile: UserProfileData = {
               id: user.uid,
               email: targetEmail,
               fullName: user.displayName || targetEmail.split('@')[0],
               targetScore: 320,
               preferredInstitution: 'University of Lagos (UNILAG)',
-              registeredAt: cloudAct?.registeredAt || Date.now(),
+              registeredAt: Date.now(),
               isActivated: true,
               isEmailVerified: true,
             };
-            saveUserProfile(newProfile).catch(() => {});
-            setStudentProfile(newProfile);
+            // Only populate in-memory fallback if SignUpPage/LogInPage hasn't already set the profile
+            setStudentProfile((prev) => (prev && prev.id === user.uid ? prev : fallbackProfile));
           }
         } catch (err) {
           console.warn('Profile load note:', err);
@@ -94,17 +107,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
       const cloudAct = user.email ? await getOrCreateAccountActivation(user.email) : null;
-      let existingProfile = await getUserProfile(user.uid);
+      const existingProfile = await getUserProfile(user.uid);
       const profile: UserProfileData = {
         id: user.uid,
         email: user.email || '',
-        fullName: user.displayName || 'UTME Scholar',
+        fullName: user.displayName || existingProfile?.fullName || 'UTME Scholar',
         targetScore: existingProfile?.targetScore || 320,
         preferredInstitution: existingProfile?.preferredInstitution || 'University of Lagos (UNILAG)',
         registeredAt: existingProfile?.registeredAt || cloudAct?.registeredAt || Date.now(),
         isActivated: Boolean(existingProfile?.isActivated || cloudAct?.isActivated),
-        paymentReference: existingProfile?.paymentReference || cloudAct?.paymentReference,
-        opayAccount: existingProfile?.opayAccount || cloudAct?.opayAccount,
+        ...(existingProfile?.paymentReference || cloudAct?.paymentReference
+          ? { paymentReference: existingProfile?.paymentReference || cloudAct?.paymentReference }
+          : {}),
+        ...(existingProfile?.opayAccount || cloudAct?.opayAccount
+          ? { opayAccount: existingProfile?.opayAccount || cloudAct?.opayAccount }
+          : {}),
       };
       await saveUserProfile(profile);
       const pendingRef = getPendingReferralCode();
@@ -141,6 +158,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         currentUser,
         studentProfile,
+        setStudentProfile,
         loading,
         isExplicitlyAuthenticated,
         setIsExplicitlyAuthenticated,
