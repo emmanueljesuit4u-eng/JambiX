@@ -17,8 +17,6 @@ import { LogInPage } from './LogInPage';
 import { ForgotPasswordPage } from './ForgotPasswordPage';
 import { TermsModal } from './TermsModal';
 import { StudentDashboard } from '../dashboard/StudentDashboard';
-import { ThemeToggle } from '../common/ThemeToggle';
-import { PWAInstallButton } from '../common/PWAInstallButton';
 import { useAuth } from '../../context/AuthContext';
 import {
   getPendingReferralCode,
@@ -119,7 +117,7 @@ export const AuthContainer: React.FC = () => {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-between text-slate-800 dark:text-slate-100 transition-colors duration-200 antialiased overflow-x-hidden">
       {/* Top Utility Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-6 py-2.5 transition-colors">
+      <header className="hidden sm:block sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-6 py-2.5 transition-colors">
         <div className="max-w-6xl mx-auto flex items-center justify-end gap-2 sm:gap-3">
           {/* Dedicated /admin Portal Link */}
           <button
@@ -128,18 +126,12 @@ export const AuthContainer: React.FC = () => {
               window.history.pushState({}, '', '/admin');
               window.dispatchEvent(new PopStateEvent('popstate'));
             }}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 dark:hover:bg-amber-900/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-800 rounded-xl text-xs font-bold transition-colors cursor-pointer"
             title="Access Master Admin Portal (/admin)"
           >
             <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
             <span>Admin</span>
           </button>
-
-          {/* Install App Button (auto-hides once opened as installed app) */}
-          <PWAInstallButton variant="compact" />
-
-          {/* Toggle for Light and Dark Mode on the first page at the top right hand side corner */}
-          <ThemeToggle />
         </div>
       </header>
 
