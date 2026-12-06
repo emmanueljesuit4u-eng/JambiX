@@ -166,8 +166,150 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      #jambix-launch-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 44%, #065f46 0%, #022c22 72%);
+        color: #ffffff;
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+        transition: opacity 320ms ease, transform 320ms ease;
+        opacity: 1;
+        transform: scale(1);
+      }
+      #jambix-launch-splash.jambix-splash-hide {
+        opacity: 0;
+        transform: scale(1.03);
+        pointer-events: none;
+      }
+      .jambix-splash-center {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 18px;
+        animation: jambixSplashPop 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .jambix-splash-icon {
+        width: 104px;
+        height: 104px;
+        border-radius: 28px;
+        background: linear-gradient(145deg, #10b981 0%, #059669 52%, #047857 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255, 255, 255, 0.18) inset;
+      }
+      .jambix-splash-wordmark {
+        font-size: 34px;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1;
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+      }
+      .jambix-splash-wordmark .jambix-x {
+        color: #34d399;
+        font-weight: 900;
+      }
+      .jambix-splash-loader {
+        width: 88px;
+        height: 3.5px;
+        border-radius: 9999px;
+        background: rgba(255, 255, 255, 0.16);
+        overflow: hidden;
+        margin-top: 4px;
+      }
+      .jambix-splash-loader-bar {
+        width: 45%;
+        height: 100%;
+        border-radius: 9999px;
+        background: linear-gradient(90deg, #34d399, #fbbf24);
+        animation: jambixSplashSlide 1.15s ease-in-out infinite;
+      }
+      @keyframes jambixSplashPop {
+        0% {
+          opacity: 0;
+          transform: translateY(10px) scale(0.92);
+        }
+        100% {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+      @keyframes jambixSplashSlide {
+        0% {
+          transform: translateX(-110%);
+        }
+        100% {
+          transform: translateX(240%);
+        }
+      }
+      @media (min-width: 640px) {
+        .jambix-splash-icon {
+          width: 116px;
+          height: 116px;
+          border-radius: 30px;
+        }
+        .jambix-splash-wordmark {
+          font-size: 40px;
+        }
+      }
+    </style>
   </head>
   <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased selection:bg-emerald-100 selection:text-emerald-900 dark:selection:bg-emerald-900 dark:selection:text-emerald-100 transition-colors duration-200 overflow-x-hidden">
+    <!-- Instant Centered Launch Splash Screen (Chrome Mobile/PC & Installed PWA) -->
+    <div id="jambix-launch-splash" role="status" aria-label="Loading JambiX">
+      <div class="jambix-splash-center">
+        <div class="jambix-splash-icon">
+          <svg width="68" height="68" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M32 13L11 24.5L32 36L53 24.5L32 13Z" fill="#FFFFFF" />
+            <path d="M18.5 29.5V43C18.5 46.5 24.5 51 32 51C39.5 51 45.5 46.5 45.5 43V29.5L32 37.5L18.5 29.5Z" fill="#A7F3D0" />
+            <circle cx="51" cy="36.5" r="4" fill="#FBBF24" />
+            <path d="M51 40.5V48" stroke="#FBBF24" stroke-width="2.6" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div class="jambix-splash-wordmark">
+          <span>Jambi</span><span class="jambix-x">X</span>
+        </div>
+        <div class="jambix-splash-loader" aria-hidden="true">
+          <div class="jambix-splash-loader-bar"></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function() {
+        window.__JAMBIX_SPLASH_START__ = Date.now();
+        window.__JAMBIX_DISMISS_SPLASH__ = function(immediate) {
+          var el = document.getElementById('jambix-launch-splash');
+          if (!el || el.dataset.dismissed === '1') return;
+          el.dataset.dismissed = '1';
+          var elapsed = Date.now() - (window.__JAMBIX_SPLASH_START__ || Date.now());
+          var waitMs = immediate ? 0 : Math.max(0, 1000 - elapsed);
+          setTimeout(function() {
+            el.classList.add('jambix-splash-hide');
+            setTimeout(function() {
+              if (el && el.parentNode) el.parentNode.removeChild(el);
+            }, 340);
+          }, waitMs);
+        };
+        // Failsafe: never allow splash to block indefinitely
+        setTimeout(function() {
+          if (typeof window.__JAMBIX_DISMISS_SPLASH__ === 'function') {
+            window.__JAMBIX_DISMISS_SPLASH__(true);
+          }
+        }, 4500);
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

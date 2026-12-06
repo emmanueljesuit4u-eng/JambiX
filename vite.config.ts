@@ -20,8 +20,8 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'JAMBiX – UTME Preparation',
-          short_name: 'JAMBiX',
+          name: 'JambiX',
+          short_name: 'JambiX',
           description: 'Comprehensive Nigerian JAMB/UTME preparation app: CBT simulator, authentic 1978–2026 past questions, and offline practice.',
           theme_color: '#059669',
           background_color: '#022c22',

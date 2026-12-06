@@ -41,6 +41,12 @@ export default function App() {
 
   useEffect(() => {
     syncAccessGuard();
+    const dismissSplash = (
+      window as unknown as { __JAMBIX_DISMISS_SPLASH__?: (immediate?: boolean) => void }
+    ).__JAMBIX_DISMISS_SPLASH__;
+    if (typeof dismissSplash === 'function') {
+      dismissSplash(!getWindowAccessGuard().allowed);
+    }
     window.addEventListener('popstate', syncAccessGuard);
     window.addEventListener('hashchange', syncAccessGuard);
     return () => {
