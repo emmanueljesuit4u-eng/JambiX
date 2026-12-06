@@ -334,18 +334,6 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
     })();
   };
 
-  // Demo autofill for rapid testing (unique email so repeated tests never collide)
-  const handleAutofillDemo = () => {
-    const suffix = Math.floor(10000 + Math.random() * 90000);
-    setFullName('Chukwudi Adeleke');
-    setEmail(`chukwudi.demo${suffix}@jambix.ng`);
-    setPhoneNumber('08031234567');
-    setPassword('JambMaster2026!');
-    setConfirmPassword('JambMaster2026!');
-    setErrors({});
-    setSignUpNotice(null);
-  };
-
   return (
     <div className="w-full max-w-md mx-auto">
       {/* Brand Header */}
@@ -357,18 +345,6 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
           Start your smarter JAMB preparation journey.
         </p>
-
-        {/* Quick autofill helper */}
-        <div className="mt-2.5 flex justify-center">
-          <button
-            type="button"
-            onClick={handleAutofillDemo}
-            className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200/80 dark:border-emerald-800/80 px-2.5 py-1 rounded-full transition-colors flex items-center gap-1 cursor-pointer"
-          >
-            <span>✨</span>
-            <span>Tap to fill demo candidate info</span>
-          </button>
-        </div>
       </div>
 
       {/* Sign-up notice banner (e.g. existing email or network retry) */}
