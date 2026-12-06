@@ -30,6 +30,7 @@ export const AuthContainer: React.FC = () => {
   const {
     currentUser,
     studentProfile,
+    loading: authLoading,
     logOut: fbLogOut,
     localStudent,
     setLocalStudent,
@@ -48,9 +49,7 @@ export const AuthContainer: React.FC = () => {
     }
     return '';
   });
-  const [currentScreen, setCurrentScreen] = useState<ScreenType>(() =>
-    detectedReferralCode ? 'signup' : 'login'
-  );
+  const [currentScreen, setCurrentScreen] = useState<ScreenType>('signup');
   const [prefilledLoginEmail, setPrefilledLoginEmail] = useState<string>('');
 
   const handleNavigateToSignUp = (emailPrefill?: string) => {
@@ -109,7 +108,12 @@ export const AuthContainer: React.FC = () => {
       : localStudent
     : null;
 
-  // If the student is authenticated via explicit login this session, transition to StudentDashboard!
+  // Wait silently behind the 4-second launch splash while checking for an existing student account
+  if (authLoading) {
+    return null;
+  }
+
+  // If the student has an authenticated account, go straight to StudentDashboard
   if (activeUser) {
     return <StudentDashboard user={activeUser} onLogOut={handleLogOut} />;
   }

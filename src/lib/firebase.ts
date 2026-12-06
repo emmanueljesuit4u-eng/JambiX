@@ -10,7 +10,7 @@ import {
   signInWithPopup,
   signOut,
   setPersistence,
-  inMemoryPersistence,
+  browserLocalPersistence,
 } from 'firebase/auth';
 import {
   initializeFirestore,
@@ -65,9 +65,9 @@ try {
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
-// Configure in-memory persistence so user authentication does NOT persist across tab/browser closures or link openings
-setPersistence(auth, inMemoryPersistence).catch((err) => {
-  console.warn('Could not set inMemoryPersistence:', err);
+// Persist verified student accounts across browser/app restarts so returning students go straight to their dashboard
+setPersistence(auth, browserLocalPersistence).catch((err) => {
+  console.warn('Could not set browserLocalPersistence:', err);
 });
 
 export const googleProvider = new GoogleAuthProvider();

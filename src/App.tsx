@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { NetworkProvider } from './context/NetworkContext';
 import { ActivationProvider } from './context/ActivationContext';
@@ -18,6 +18,22 @@ import {
   isAllowedAppPath,
   normalizeAppPath,
 } from './lib/accessGuard';
+
+const LaunchSplashSync: React.FC = () => {
+  const { loading } = useAuth();
+
+  useEffect(() => {
+    if (loading) return;
+    const dismissSplash = (
+      window as unknown as { __JAMBIX_DISMISS_SPLASH__?: (immediate?: boolean) => void }
+    ).__JAMBIX_DISMISS_SPLASH__;
+    if (typeof dismissSplash === 'function') {
+      dismissSplash(false);
+    }
+  }, [loading]);
+
+  return null;
+};
 
 export default function App() {
   const [guardResult, setGuardResult] = useState<AccessGuardResult>(() =>
@@ -41,11 +57,13 @@ export default function App() {
 
   useEffect(() => {
     syncAccessGuard();
-    const dismissSplash = (
-      window as unknown as { __JAMBIX_DISMISS_SPLASH__?: (immediate?: boolean) => void }
-    ).__JAMBIX_DISMISS_SPLASH__;
-    if (typeof dismissSplash === 'function') {
-      dismissSplash(!getWindowAccessGuard().allowed);
+    if (!getWindowAccessGuard().allowed) {
+      const dismissSplash = (
+        window as unknown as { __JAMBIX_DISMISS_SPLASH__?: (immediate?: boolean) => void }
+      ).__JAMBIX_DISMISS_SPLASH__;
+      if (typeof dismissSplash === 'function') {
+        dismissSplash(true);
+      }
     }
     window.addEventListener('popstate', syncAccessGuard);
     window.addEventListener('hashchange', syncAccessGuard);
@@ -91,6 +109,7 @@ export default function App() {
     <ThemeProvider>
       <NetworkProvider>
         <AuthProvider>
+          <LaunchSplashSync />
           <ActivationProvider>
             {isAdminRoute ? (
               <AdminDashboard onNavigateHome={() => navigateTo('/')} />

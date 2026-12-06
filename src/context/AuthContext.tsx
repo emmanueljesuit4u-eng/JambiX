@@ -37,8 +37,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-let hasInitializedBootSignOut = false;
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [studentProfile, setStudentProfile] = useState<UserProfileData | null>(null);
@@ -51,21 +49,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   } | null>(null);
 
   useEffect(() => {
-    // Only clear any lingering session once on initial page boot (never during active sign-up/login)
-    if (!hasInitializedBootSignOut) {
-      hasInitializedBootSignOut = true;
-      setIsExplicitlyAuthenticated(false);
-      setLocalStudentState(null);
-      if (auth.currentUser) {
-        fbSignOut(auth).catch(() => {});
-      }
-    }
+    let isInitialBootResolution = true;
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      const wasInitialBoot = isInitialBootResolution;
+      isInitialBootResolution = false;
+
       if (user && !user.isAnonymous) {
         setCurrentUser(user);
         try {
-          const profile = await getUserProfile(user.uid);
+          const profile = await Promise.race([
+            getUserProfile(user.uid),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
+          ]);
           if (profile) {
             setStudentProfile((prev) => {
               // Preserve fresher locally-set profile if it belongs to the same user and has a real name
@@ -92,9 +88,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } catch (err) {
           console.warn('Profile load note:', err);
         }
+
+        // If this verified account was restored automatically on app launch, open StudentDashboard directly.
+        // For live Sign Up / Log In during a session, SignUpPage/LogInPage sets isExplicitlyAuthenticated after profile sync.
+        if (wasInitialBoot) {
+          setIsExplicitlyAuthenticated(true);
+        }
       } else {
         setCurrentUser(null);
         setStudentProfile(null);
+        if (wasInitialBoot) {
+          setIsExplicitlyAuthenticated(false);
+          setLocalStudentState(null);
+        }
       }
       setLoading(false);
     });
