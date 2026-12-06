@@ -3,14 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   User,
   onAuthStateChanged,
   signInWithPopup,
-  GoogleAuthProvider,
   signOut as fbSignOut,
-  signInAnonymously,
 } from 'firebase/auth';
 import { auth, googleProvider } from '../lib/firebase';
 import {
@@ -22,6 +20,41 @@ import {
   recordStudentReferral,
 } from '../lib/firestoreService';
 
+const PROFILE_DISPLAY_CACHE_KEY = 'jambix_profile_display_cache_v1';
+
+function readCachedProfileDisplay(uid: string): { fullName?: string; email?: string } | null {
+  try {
+    const raw = localStorage.getItem(PROFILE_DISPLAY_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.uid === uid) {
+      return { fullName: parsed.fullName, email: parsed.email };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function writeCachedProfileDisplay(uid: string, fullName: string, email: string): void {
+  try {
+    localStorage.setItem(
+      PROFILE_DISPLAY_CACHE_KEY,
+      JSON.stringify({ uid, fullName, email })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearCachedProfileDisplay(): void {
+  try {
+    localStorage.removeItem(PROFILE_DISPLAY_CACHE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface AuthContextType {
   currentUser: User | null;
   studentProfile: UserProfileData | null;
@@ -29,6 +62,7 @@ interface AuthContextType {
   loading: boolean;
   isExplicitlyAuthenticated: boolean;
   setIsExplicitlyAuthenticated: (val: boolean) => void;
+  setAuthTransitionPending: (busy: boolean) => void;
   loginWithGoogle: () => Promise<void>;
   logOut: () => Promise<void>;
   setLocalStudent: (user: { name: string; email: string; identifier?: string }) => void;
@@ -48,67 +82,115 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     identifier?: string;
   } | null>(null);
 
+  const authTransitionPendingRef = useRef(false);
+
+  const setAuthTransitionPending = useCallback((busy: boolean) => {
+    authTransitionPendingRef.current = busy;
+  }, []);
+
   useEffect(() => {
-    let isInitialBootResolution = true;
+    let active = true;
 
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      const wasInitialBoot = isInitialBootResolution;
-      isInitialBootResolution = false;
+    const hydrateVerifiedUser = async (user: User) => {
+      if (!active) return;
+      setCurrentUser(user);
 
-      if (user && !user.isAnonymous) {
-        setCurrentUser(user);
-        try {
-          const profile = await Promise.race([
-            getUserProfile(user.uid),
-            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2000)),
-          ]);
-          if (profile) {
-            setStudentProfile((prev) => {
-              // Preserve fresher locally-set profile if it belongs to the same user and has a real name
-              if (prev && prev.id === user.uid && prev.fullName && !profile.fullName) {
-                return { ...profile, fullName: prev.fullName };
-              }
-              return profile;
-            });
-          } else {
-            const targetEmail = user.email || 'student@jambix.ng';
-            const fallbackProfile: UserProfileData = {
-              id: user.uid,
-              email: targetEmail,
-              fullName: user.displayName || targetEmail.split('@')[0],
-              targetScore: 320,
-              preferredInstitution: 'University of Lagos (UNILAG)',
-              registeredAt: Date.now(),
-              isActivated: true,
-              isEmailVerified: true,
-            };
-            // Only populate in-memory fallback if SignUpPage/LogInPage hasn't already set the profile
-            setStudentProfile((prev) => (prev && prev.id === user.uid ? prev : fallbackProfile));
-          }
-        } catch (err) {
-          console.warn('Profile load note:', err);
+      const cached = readCachedProfileDisplay(user.uid);
+      const targetEmail = user.email || cached?.email || 'student@jambix.ng';
+      const fallbackName =
+        user.displayName || cached?.fullName || targetEmail.split('@')[0];
+
+      // Immediately hydrate a safe display profile so returning students never wait on slow networks
+      const instantFallback: UserProfileData = {
+        id: user.uid,
+        email: targetEmail,
+        fullName: fallbackName,
+        targetScore: 320,
+        preferredInstitution: 'University of Lagos (UNILAG)',
+        registeredAt: Date.now(),
+        isActivated: true,
+        isEmailVerified: true,
+      };
+      setStudentProfile((prev) => (prev && prev.id === user.uid ? prev : instantFallback));
+
+      // Automatically enter StudentDashboard for any persisted/verified account (unless SignUpPage
+      // is mid-submission writing the initial profile & referral).
+      if (!authTransitionPendingRef.current) {
+        setIsExplicitlyAuthenticated(true);
+      }
+
+      try {
+        const profile = await Promise.race([
+          getUserProfile(user.uid),
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+        ]);
+        if (!active) return;
+        if (profile) {
+          setStudentProfile((prev) => {
+            if (prev && prev.id === user.uid && prev.fullName && !profile.fullName) {
+              return { ...profile, fullName: prev.fullName };
+            }
+            return profile;
+          });
+          writeCachedProfileDisplay(
+            user.uid,
+            profile.fullName || fallbackName,
+            profile.email || targetEmail
+          );
+        } else {
+          writeCachedProfileDisplay(user.uid, fallbackName, targetEmail);
         }
+      } catch (err) {
+        console.warn('Profile load note:', err);
+      }
+    };
 
-        // If this verified account was restored automatically on app launch, open StudentDashboard directly.
-        // For live Sign Up / Log In during a session, SignUpPage/LogInPage sets isExplicitlyAuthenticated after profile sync.
-        if (wasInitialBoot) {
-          setIsExplicitlyAuthenticated(true);
-        }
-      } else {
-        setCurrentUser(null);
-        setStudentProfile(null);
-        if (wasInitialBoot) {
+    // Wait for Firebase Auth persistence (IndexedDB / localStorage) to finish initializing
+    // before marking loading = false, preventing any premature Sign Up redirect on reload.
+    let authReadySettled = false;
+    auth
+      .authStateReady()
+      .then(async () => {
+        authReadySettled = true;
+        if (!active) return;
+        const restored = auth.currentUser;
+        if (restored && !restored.isAnonymous) {
+          await hydrateVerifiedUser(restored);
+        } else {
+          setCurrentUser(null);
+          setStudentProfile(null);
           setIsExplicitlyAuthenticated(false);
           setLocalStudentState(null);
         }
+        if (active) setLoading(false);
+      })
+      .catch(() => {
+        authReadySettled = true;
+        if (active) setLoading(false);
+      });
+
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!active) return;
+      if (user && !user.isAnonymous) {
+        await hydrateVerifiedUser(user);
+        if (active) setLoading(false);
+      } else if (authReadySettled) {
+        setCurrentUser(null);
+        setStudentProfile(null);
+        setIsExplicitlyAuthenticated(false);
+        setLocalStudentState(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, []);
 
   const loginWithGoogle = async () => {
+    setAuthTransitionPending(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const user = result.user;
@@ -130,6 +212,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           : {}),
       };
       await saveUserProfile(profile);
+      writeCachedProfileDisplay(user.uid, profile.fullName, profile.email);
       const pendingRef = getPendingReferralCode();
       if (pendingRef) {
         await recordStudentReferral(pendingRef, profile.fullName, profile.email);
@@ -139,10 +222,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (error) {
       console.error('Google sign in error:', error);
       throw error;
+    } finally {
+      setAuthTransitionPending(false);
     }
   };
 
   const logOut = async () => {
+    clearCachedProfileDisplay();
     try {
       await fbSignOut(auth);
     } catch {
@@ -157,6 +243,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const setLocalStudent = (user: { name: string; email: string; identifier?: string }) => {
     setLocalStudentState(user);
     setIsExplicitlyAuthenticated(true);
+    if (auth.currentUser?.uid) {
+      writeCachedProfileDisplay(auth.currentUser.uid, user.name, user.email);
+    }
   };
 
   return (
@@ -168,6 +257,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         isExplicitlyAuthenticated,
         setIsExplicitlyAuthenticated,
+        setAuthTransitionPending,
         loginWithGoogle,
         logOut,
         setLocalStudent,

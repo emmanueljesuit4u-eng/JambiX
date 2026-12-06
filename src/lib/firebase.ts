@@ -6,11 +6,14 @@
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
   GoogleAuthProvider,
   signInWithPopup,
   signOut,
-  setPersistence,
-  browserLocalPersistence,
+  type Auth,
 } from 'firebase/auth';
 import {
   initializeFirestore,
@@ -63,12 +66,19 @@ try {
 
 // CRITICAL: Must pass firebaseConfig.firestoreDatabaseId as the second parameter
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
 
-// Persist verified student accounts across browser/app restarts so returning students go straight to their dashboard
-setPersistence(auth, browserLocalPersistence).catch((err) => {
-  console.warn('Could not set browserLocalPersistence:', err);
-});
+// Initialize Auth directly with persistent IndexedDB + localStorage persistence so there is zero
+// async persistence-switching race when reopening Chrome or the installed app.
+let resolvedAuth: Auth;
+try {
+  resolvedAuth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver,
+  });
+} catch {
+  resolvedAuth = getAuth(app);
+}
+export const auth = resolvedAuth;
 
 export const googleProvider = new GoogleAuthProvider();
 

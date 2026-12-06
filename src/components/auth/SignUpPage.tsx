@@ -77,7 +77,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const { setStudentProfile } = useAuth();
+  const { setStudentProfile, setAuthTransitionPending } = useAuth();
 
   // Touched states for inline error display
   const [touched, setTouched] = useState<Record<string, boolean>>({});
@@ -230,6 +230,7 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
 
     // 2. Real Firebase Auth Account Creation
     (async () => {
+      setAuthTransitionPending(true);
       try {
         let userCred;
         let emailAlreadyRegistered = false;
@@ -306,11 +307,13 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
             : 'Account created successfully! Welcome to JambiX.'
         );
 
+        setAuthTransitionPending(false);
         onSignUpSuccess({
           name: cleanName,
           email: cleanEmail,
         });
       } catch (err: any) {
+        setAuthTransitionPending(false);
         setIsSubmitting(false);
         const code = err?.code || '';
         if (code === 'auth/weak-password') {
@@ -330,6 +333,8 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
             message: 'We could not complete your sign-up right now. Please check your details and try again.',
           });
         }
+      } finally {
+        setAuthTransitionPending(false);
       }
     })();
   };
