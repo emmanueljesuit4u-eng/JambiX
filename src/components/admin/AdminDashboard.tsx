@@ -290,12 +290,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateHome }
     const basicActivatedCount = basicRegistrations.filter((b) => b.isActivated).length;
     if (activatedCount === 0 && basicActivatedCount === 0) return;
 
-    const sig = `${activatedCount}:${basicActivatedCount}`;
+    const sig = `${activatedCount}:${basicActivatedCount}:${students.length}`;
     if (lastReconciledSigRef.current === sig) return;
     lastReconciledSigRef.current = sig;
 
-    reconcileActivatedReferralsForAdmin(activations, basicRegistrations).catch(() => {});
-  }, [isAuthorizedAdmin, activations, basicRegistrations]);
+    reconcileActivatedReferralsForAdmin(activations, basicRegistrations, students).catch(() => {});
+  }, [isAuthorizedAdmin, activations, basicRegistrations, students]);
 
   // Fallback manual refresh trigger
   const loadAdminData = async () => {

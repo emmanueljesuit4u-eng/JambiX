@@ -29,9 +29,12 @@ import {
   getOrCreateAccountActivation,
   saveUserProfile,
   getPendingReferralCode,
+  savePendingReferralCode,
   recordStudentReferral,
+  ensureUserReferralCode,
   type UserProfileData,
 } from '../../lib/firestoreService';
+import { getValidatedReferralFromSearch } from '../../lib/accessGuard';
 import { useAuth } from '../../context/AuthContext';
 
 interface SignUpPageProps {
@@ -65,7 +68,20 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
   const [phoneNumber, setPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const referralCode = (initialReferralCode || getPendingReferralCode() || '').trim();
+  const initialDetectedRef = (() => {
+    try {
+      const fromUrl = getValidatedReferralFromSearch(window.location.search);
+      if (fromUrl) {
+        savePendingReferralCode(fromUrl);
+        return fromUrl;
+      }
+    } catch {
+      // ignore URL parsing errors
+    }
+    return (initialReferralCode || getPendingReferralCode() || '').trim();
+  })();
+  const [referralCodeInput, setReferralCodeInput] = useState<string>(initialDetectedRef);
+  const referralFromLink = Boolean(initialDetectedRef);
 
   React.useEffect(() => {
     if (initialEmail) {
@@ -267,6 +283,18 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
         await updateProfile(user, { displayName: cleanName }).catch(() => {});
 
         const nowMs = Date.now();
+        const urlRef = (() => {
+          try {
+            return getValidatedReferralFromSearch(window.location.search);
+          } catch {
+            return '';
+          }
+        })();
+        const activeRef = (referralCodeInput || urlRef || getPendingReferralCode() || '').trim();
+        if (activeRef) {
+          savePendingReferralCode(activeRef);
+        }
+
         const profileData: UserProfileData = {
           id: user.uid,
           email: cleanEmail,
@@ -277,21 +305,31 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
           registeredAt: nowMs,
           isActivated: true,
           isEmailVerified: true,
+          ...(activeRef ? { referredByCode: activeRef } : {}),
         };
 
         // Immediately sync in-memory profile so StudentDashboard displays the student's real full name
         setStudentProfile(profileData);
 
-        const activeRef = referralCode || getPendingReferralCode();
-        const cloudSyncTasks: Promise<unknown>[] = [saveUserProfile(profileData)];
+        const cloudSyncTasks: Promise<unknown>[] = [
+          saveUserProfile(profileData).then(() =>
+            ensureUserReferralCode(user.uid, cleanEmail, cleanName).then((myCode) => {
+              if (myCode) {
+                setStudentProfile((prev) =>
+                  prev && prev.id === user.uid ? { ...prev, referralCode: myCode } : prev
+                );
+              }
+            })
+          ),
+        ];
         if (activeRef) {
           cloudSyncTasks.push(recordStudentReferral(activeRef, cleanName, cleanEmail));
         }
 
-        // Wait up to 4s for cloud writes so sign-up never hangs on slow mobile connections
+        // Wait up to 4.5s for cloud writes so referral & unique 5-digit code persist before transition
         await Promise.race([
           Promise.allSettled(cloudSyncTasks),
-          new Promise((resolve) => setTimeout(resolve, 4000)),
+          new Promise((resolve) => setTimeout(resolve, 4500)),
         ]);
 
         saveActivationRecord({
@@ -754,22 +792,40 @@ export const SignUpPage: React.FC<SignUpPageProps> = ({
             )}
           </div>
 
-          {/* Read-only Referral Code */}
+          {/* 5-Digit Referral Code (Auto-filled from link or optional manual entry) */}
           <div>
-            <label
-              htmlFor={`${formId}-referralCode`}
-              className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5"
-            >
-              Referral Code
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor={`${formId}-referralCode`}
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Referral Code (Optional)
+              </label>
+              {referralFromLink && referralCodeInput && (
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  Applied from link
+                </span>
+              )}
+            </div>
             <input
               id={`${formId}-referralCode`}
               type="text"
-              readOnly
-              value={referralCode}
-              placeholder="Referral code"
-              aria-readonly="true"
-              className="w-full px-3.5 py-2.5 text-sm bg-slate-100/80 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl placeholder:text-slate-400 dark:placeholder:text-slate-500 text-slate-700 dark:text-slate-200 font-medium cursor-not-allowed focus:outline-hidden"
+              inputMode={referralFromLink ? 'text' : 'numeric'}
+              maxLength={referralFromLink ? 128 : 5}
+              readOnly={referralFromLink}
+              value={referralCodeInput}
+              onChange={(e) => {
+                if (referralFromLink) return;
+                const digitsOnly = e.target.value.replace(/[^0-9]/g, '').slice(0, 5);
+                setReferralCodeInput(digitsOnly);
+              }}
+              placeholder="Enter 5-digit referral code"
+              aria-readonly={referralFromLink ? 'true' : undefined}
+              className={`w-full px-3.5 py-2.5 text-sm border rounded-xl placeholder:text-slate-400 dark:placeholder:text-slate-500 font-semibold tracking-wider transition-all focus:outline-hidden ${
+                referralFromLink
+                  ? 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 cursor-not-allowed'
+                  : 'bg-slate-50/50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-800 focus:ring-2 focus:border-emerald-500 focus:ring-emerald-100 dark:focus:ring-emerald-900/40'
+              }`}
             />
           </div>
 

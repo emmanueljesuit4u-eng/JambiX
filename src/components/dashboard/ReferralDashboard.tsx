@@ -10,6 +10,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Hash,
   Share2,
   Users,
 } from 'lucide-react';
@@ -17,8 +18,12 @@ import { auth } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import {
   ReferralData,
+  computeDeterministicFiveDigitCode,
+  ensureUserReferralCode,
   getAccountActivation,
   getMyReferrals,
+  isValidFiveDigitReferralCode,
+  readCachedUserReferralCode,
   sanitizeActivationId,
   subscribeToAccountActivation,
   subscribeToMyReferrals,
@@ -43,23 +48,55 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
   onBack,
   showToast,
 }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, studentProfile, setStudentProfile } = useAuth();
   const [referrals, setReferrals] = useState<ReferralData[]>([]);
   const [verifiedActivatedIds, setVerifiedActivatedIds] = useState<Record<string, boolean>>({});
-  const [copied, setCopied] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
   const [showPerformance, setShowPerformance] = useState(false);
   const syncedReferralIdsRef = useRef<Set<string>>(new Set());
 
   const authUid = currentUser?.uid || auth.currentUser?.uid || '';
   const authEmail = (currentUser?.email || auth.currentUser?.email || user.email || '').trim().toLowerCase();
 
-  const referrerId = useMemo(() => {
-    if (authUid) return authUid;
-    const raw = (authEmail || user.identifier || user.name || 'student').trim();
-    return sanitizeActivationId(raw);
-  }, [authUid, authEmail, user.identifier, user.name]);
+  const initialFiveDigitCode = useMemo(() => {
+    if (studentProfile?.referralCode && isValidFiveDigitReferralCode(studentProfile.referralCode)) {
+      return studentProfile.referralCode.trim();
+    }
+    if (authUid) {
+      return readCachedUserReferralCode(authUid) || computeDeterministicFiveDigitCode(authUid);
+    }
+    const seed = (authEmail || user.identifier || user.name || 'student').trim();
+    return computeDeterministicFiveDigitCode(seed);
+  }, [studentProfile?.referralCode, authUid, authEmail, user.identifier, user.name]);
 
-  // Query both Firebase UID and sanitized-email ID so referrals from any link version are counted
+  const [myReferralCode, setMyReferralCode] = useState<string>(initialFiveDigitCode);
+
+  useEffect(() => {
+    setMyReferralCode(initialFiveDigitCode);
+  }, [initialFiveDigitCode]);
+
+  // Ensure this account has its permanent, globally unique 5-digit referral code claimed in Firestore
+  useEffect(() => {
+    if (!authUid) return;
+    let active = true;
+    ensureUserReferralCode(authUid, authEmail, user.name)
+      .then((code) => {
+        if (!active || !isValidFiveDigitReferralCode(code)) return;
+        setMyReferralCode(code);
+        setStudentProfile((prev) =>
+          prev && prev.id === authUid && prev.referralCode !== code
+            ? { ...prev, referralCode: code }
+            : prev
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [authUid, authEmail, user.name, setStudentProfile]);
+
+  // Query across UID, sanitized email ID, and 5-digit code so every referral is always counted
   const candidateReferrerIds = useMemo(() => {
     const ids: string[] = [];
     if (authUid) ids.push(authUid);
@@ -69,22 +106,25 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
         ids.push(emailId);
       }
     }
+    if (isValidFiveDigitReferralCode(myReferralCode) && !ids.includes(myReferralCode)) {
+      ids.push(myReferralCode);
+    }
     return ids;
-  }, [authUid, authEmail]);
+  }, [authUid, authEmail, myReferralCode]);
 
   const candidateIdsKey = candidateReferrerIds.join('|');
 
   const referralLink = useMemo(() => {
-    return `https://jambi-x.vercel.app/?ref=${encodeURIComponent(referrerId)}`;
-  }, [referrerId]);
+    return `https://jambi-x.vercel.app/?ref=${encodeURIComponent(myReferralCode)}`;
+  }, [myReferralCode]);
 
   useEffect(() => {
-    if (candidateReferrerIds.length === 0 || !authUid) {
+    if ((candidateReferrerIds.length === 0 && !myReferralCode) || !authUid) {
       setReferrals([]);
       return;
     }
     let active = true;
-    getMyReferrals(candidateReferrerIds)
+    getMyReferrals(candidateReferrerIds, myReferralCode)
       .then((items) => {
         if (active && items.length > 0) {
           setReferrals(items);
@@ -92,16 +132,20 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
       })
       .catch(() => {});
 
-    const unsubscribe = subscribeToMyReferrals(candidateReferrerIds, (items) => {
-      if (active) {
-        setReferrals(items);
-      }
-    });
+    const unsubscribe = subscribeToMyReferrals(
+      candidateReferrerIds,
+      (items) => {
+        if (active) {
+          setReferrals(items);
+        }
+      },
+      myReferralCode
+    );
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [authUid, candidateIdsKey]);
+  }, [authUid, candidateIdsKey, myReferralCode]);
 
   const pendingReferralKey = useMemo(
     () =>
@@ -190,28 +234,48 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
     return Math.round(sumPct / userTests.length);
   }, [userTests]);
 
-  const handleCopyLink = async () => {
+  const copyTextToClipboard = async (value: string): Promise<boolean> => {
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(referralLink);
+        await navigator.clipboard.writeText(value);
       } else {
         const input = document.createElement('input');
-        input.value = referralLink;
+        input.value = value;
         document.body.appendChild(input);
         input.select();
         document.execCommand('copy');
         document.body.removeChild(input);
       }
-      setCopied(true);
-      showToast('Referral link copied to clipboard.');
-      setTimeout(() => setCopied(false), 2500);
+      return true;
     } catch {
+      return false;
+    }
+  };
+
+  const handleCopyCode = async () => {
+    const ok = await copyTextToClipboard(myReferralCode);
+    if (ok) {
+      setCopiedCode(true);
+      showToast(`Referral code ${myReferralCode} copied.`);
+      setTimeout(() => setCopiedCode(false), 2500);
+    } else {
+      showToast('Could not copy code. Please copy it manually.');
+    }
+  };
+
+  const handleCopyLink = async () => {
+    const ok = await copyTextToClipboard(referralLink);
+    if (ok) {
+      setCopiedLink(true);
+      showToast('Referral link copied to clipboard.');
+      setTimeout(() => setCopiedLink(false), 2500);
+    } else {
       showToast('Could not copy link. Please copy it manually.');
     }
   };
 
   const handleShareLink = async () => {
-    const shareText = `Register on JambiX and activate the UNIPORT Basic test drill using my referral link: ${referralLink}`;
+    const shareText = `Register on JambiX using my referral link (${referralLink}) or 5-digit referral code ${myReferralCode}.`;
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
@@ -249,15 +313,43 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
 
       {/* Main Content */}
       <main className="flex-1 w-full max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
-        {/* Unique Referral Link Card */}
+        {/* Unique 5-Digit Referral Code & Link Card */}
         <section className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-2xs space-y-4">
           <div className="space-y-1">
             <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
-              Your Unique Referral Link
+              Your Unique Referral Code &amp; Link
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-              Share this link with a new person to register. Every referred account that gets activated is counted under your referral list.
+              Share your link or 5-digit code with a new student to register. Every referred account that gets activated is automatically recorded under your referral list.
             </p>
+          </div>
+
+          {/* 5-Digit Referral Code Box */}
+          <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/80">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Hash className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  Your 5-Digit Referral Code
+                </p>
+                <p
+                  className="text-xl sm:text-2xl font-black tracking-[0.22em] text-slate-900 dark:text-white font-mono select-all"
+                  aria-label="Your 5-digit referral code"
+                >
+                  {myReferralCode}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyCode}
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer"
+            >
+              {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedCode ? 'Copied' : 'Copy Code'}</span>
+            </button>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2.5">
@@ -275,8 +367,8 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                 onClick={handleCopyLink}
                 className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
               >
-                {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>{copied ? 'Copied' : 'Copy'}</span>
+                {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                <span>{copiedLink ? 'Copied' : 'Copy Link'}</span>
               </button>
               <button
                 type="button"

@@ -36,10 +36,14 @@ service cloud.firestore {
       );
     }
 
+    function isValidFiveDigitCode(code) {
+      return code is string && code.size() == 5 && code.matches('^[0-9]{5}$');
+    }
+
     // Validation Blueprints
     function isValidUserProfile(data) {
       return data.keys().hasAll(['id', 'email', 'fullName']) &&
-             data.keys().hasOnly(['id', 'email', 'fullName', 'phoneNumber', 'targetScore', 'preferredInstitution', 'registeredAt', 'isActivated', 'activatedAt', 'paymentReference', 'opayAccount', 'isEmailVerified', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'email', 'fullName', 'phoneNumber', 'targetScore', 'preferredInstitution', 'registeredAt', 'isActivated', 'activatedAt', 'paymentReference', 'opayAccount', 'isEmailVerified', 'referralCode', 'referredByCode', 'createdAt', 'updatedAt']) &&
              data.id is string && data.id == request.auth.uid &&
              data.email is string && data.email.size() <= 120 &&
              data.fullName is string && data.fullName.size() > 0 && data.fullName.size() <= 120 &&
@@ -51,7 +55,9 @@ service cloud.firestore {
              (!('activatedAt' in data) || (data.activatedAt is string || data.activatedAt is number)) &&
              (!('paymentReference' in data) || (data.paymentReference is string && data.paymentReference.size() <= 120)) &&
              (!('opayAccount' in data) || (data.opayAccount is string && data.opayAccount.size() <= 120)) &&
-             (!('isEmailVerified' in data) || (data.isEmailVerified is bool));
+             (!('isEmailVerified' in data) || (data.isEmailVerified is bool)) &&
+             (!('referralCode' in data) || isValidFiveDigitCode(data.referralCode)) &&
+             (!('referredByCode' in data) || (data.referredByCode is string && isValidId(data.referredByCode)));
     }
 
     function isValidTestResult(data) {
@@ -110,9 +116,10 @@ service cloud.firestore {
 
     function isValidReferral(data) {
       return data.keys().hasAll(['id', 'referrerId', 'referredUserId', 'referredName', 'referredEmail', 'registeredAt', 'basicActivated']) &&
-             data.keys().hasOnly(['id', 'referrerId', 'referredUserId', 'referredName', 'referredEmail', 'registeredAt', 'basicActivated', 'activatedAt', 'createdAt']) &&
+             data.keys().hasOnly(['id', 'referrerId', 'referrerCode', 'referredUserId', 'referredName', 'referredEmail', 'registeredAt', 'basicActivated', 'activatedAt', 'createdAt']) &&
              data.id is string && isValidId(data.id) &&
              data.referrerId is string && isValidId(data.referrerId) &&
+             (!('referrerCode' in data) || isValidFiveDigitCode(data.referrerCode)) &&
              data.referredUserId is string && isValidId(data.referredUserId) &&
              data.referrerId != data.referredUserId &&
              data.referredName is string && data.referredName.size() > 0 && data.referredName.size() <= 120 &&
@@ -120,6 +127,16 @@ service cloud.firestore {
              data.registeredAt is number &&
              data.basicActivated is bool &&
              (!('activatedAt' in data) || (data.activatedAt is number)) &&
+             (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    function isValidReferralCodeDoc(data, code) {
+      return isValidFiveDigitCode(code) &&
+             data.keys().hasAll(['id', 'code', 'ownerId']) &&
+             data.keys().hasOnly(['id', 'code', 'ownerId', 'createdAt']) &&
+             data.id == code &&
+             data.code == code &&
+             data.ownerId is string && isValidId(data.ownerId) &&
              (!('createdAt' in data) || data.createdAt is timestamp);
     }
 
@@ -211,10 +228,20 @@ service cloud.firestore {
         : '';
     }
 
-    function isReferrerOwner(referrerId) {
+    function myReferralCode() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        'referralCode' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data &&
+        isValidFiveDigitCode(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCode)
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.referralCode
+        : '';
+    }
+
+    function isReferrerDataOwner(data) {
       return isSignedIn() && (
-        referrerId == request.auth.uid ||
-        (sanitizedAuthEmailId() != '' && referrerId == sanitizedAuthEmailId())
+        data.referrerId == request.auth.uid ||
+        (sanitizedAuthEmailId() != '' && data.referrerId == sanitizedAuthEmailId()) ||
+        ('referrerCode' in data && myReferralCode() != '' && data.referrerCode == myReferralCode())
       );
     }
 
@@ -239,27 +266,41 @@ service cloud.firestore {
         (uid == request.auth.uid && sanitizedAuthEmailId() != '' && isEmailActivated(request.auth.token.email));
     }
 
+    // Unique 5-Digit Referral Code Registry (No PII stored; single-doc lookup only, atomic create-once uniqueness)
+    match /referralCodes/{code} {
+      allow get: if isSignedIn() && isValidFiveDigitCode(code);
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidReferralCodeDoc(incoming(), code) &&
+                       (incoming().ownerId == request.auth.uid || isAdmin());
+      allow update: if isAdmin() && isValidReferralCodeDoc(incoming(), code);
+      allow delete: if isAdmin();
+    }
+
     // Student Referrals (PII Isolation: Referrer, referred student, or admin only; ONLY admin or server-verified activated account can mark basicActivated)
     match /referrals/{referralId} {
       allow get: if isSignedIn() && isValidId(referralId) && (
                        referralId == ('ref_' + request.auth.uid) ||
-                       (resource != null && (isReferrerOwner(existing().referrerId) || existing().referredUserId == request.auth.uid)) ||
+                       (resource != null && (isReferrerDataOwner(existing()) || existing().referredUserId == request.auth.uid)) ||
                        isAdmin()
                      );
       allow list: if isSignedIn() && (
                        resource.data.referrerId == request.auth.uid ||
                        (sanitizedAuthEmailId() != '' && resource.data.referrerId == sanitizedAuthEmailId()) ||
+                       (myReferralCode() != '' && resource.data.referrerCode == myReferralCode()) ||
                        resource.data.referredUserId == request.auth.uid ||
                        isAdmin()
                      );
       allow create: if isSignedIn() && isValidId(referralId) && isValidReferral(incoming()) &&
-                       referralId == ('ref_' + request.auth.uid) &&
-                       incoming().id == referralId &&
-                       incoming().referredUserId == request.auth.uid &&
-                       incoming().referrerId != request.auth.uid &&
-                       (sanitizedAuthEmailId() == '' || incoming().referrerId != sanitizedAuthEmailId()) && (
-                         incoming().basicActivated == false ||
-                         isReferralStudentActivated(request.auth.uid, incoming().referredEmail)
+                       incoming().id == referralId && (
+                         isAdmin() ||
+                         (referralId == ('ref_' + request.auth.uid) &&
+                          incoming().referredUserId == request.auth.uid &&
+                          incoming().referrerId != request.auth.uid &&
+                          (sanitizedAuthEmailId() == '' || incoming().referrerId != sanitizedAuthEmailId()) &&
+                          (!('referrerCode' in incoming()) || myReferralCode() == '' || incoming().referrerCode != myReferralCode()) && (
+                            incoming().basicActivated == false ||
+                            isReferralStudentActivated(request.auth.uid, incoming().referredEmail)
+                          ))
                        );
       allow update: if isSignedIn() && isValidId(referralId) && isValidReferral(incoming()) &&
                        incoming().id == existing().id &&
@@ -268,7 +309,7 @@ service cloud.firestore {
                        incoming().registeredAt == existing().registeredAt &&
                        incoming().diff(existing()).affectedKeys().hasOnly(['basicActivated', 'activatedAt']) && (
                          isAdmin() ||
-                         ((existing().referredUserId == request.auth.uid || isReferrerOwner(existing().referrerId)) &&
+                         ((existing().referredUserId == request.auth.uid || isReferrerDataOwner(existing())) &&
                           incoming().basicActivated == true &&
                           isReferralStudentActivated(existing().referredUserId, existing().referredEmail))
                        );

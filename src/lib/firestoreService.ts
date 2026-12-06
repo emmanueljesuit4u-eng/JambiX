@@ -34,6 +34,8 @@ export interface UserProfileData {
   paymentReference?: string;
   opayAccount?: string;
   isEmailVerified?: boolean;
+  referralCode?: string;
+  referredByCode?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -146,6 +148,38 @@ export async function saveUserProfile(profile: UserProfileData): Promise<void> {
     }
     if (typeof profile.isEmailVerified === 'boolean') {
       payload.isEmailVerified = profile.isEmailVerified;
+    }
+
+    // Preserve any previously assigned unique 5-digit referralCode; otherwise save valid incoming code
+    const existingCode =
+      typeof existing?.referralCode === 'string' && /^\d{5}$/.test(existing.referralCode)
+        ? existing.referralCode
+        : undefined;
+    const incomingCode =
+      typeof profile.referralCode === 'string' && /^\d{5}$/.test(profile.referralCode.trim())
+        ? profile.referralCode.trim()
+        : undefined;
+    if (existingCode) {
+      payload.referralCode = existingCode;
+    } else if (incomingCode) {
+      payload.referralCode = incomingCode;
+    }
+
+    // Preserve any previously saved referredByCode; otherwise save valid incoming code
+    const existingReferredBy =
+      typeof existing?.referredByCode === 'string' &&
+      /^[a-zA-Z0-9_\-]{3,128}$/.test(existing.referredByCode)
+        ? existing.referredByCode
+        : undefined;
+    const incomingReferredBy =
+      typeof profile.referredByCode === 'string' &&
+      /^[a-zA-Z0-9_\-]{3,128}$/.test(profile.referredByCode.trim())
+        ? profile.referredByCode.trim()
+        : undefined;
+    if (existingReferredBy) {
+      payload.referredByCode = existingReferredBy;
+    } else if (incomingReferredBy) {
+      payload.referredByCode = incomingReferredBy;
     }
 
     if (existing?.createdAt) {
@@ -1102,14 +1136,17 @@ export async function getAllBasicRegistrations(): Promise<BasicRegistrationData[
 }
 
 // ==========================================
-// 7. Student Referrals (Counted ONLY on UNIPORT Basic Activation)
+// 7. Unique 5-Digit Referral Codes & Student Referrals
 // ==========================================
 
 export const PENDING_REFERRAL_STORAGE_KEY = 'jambix_pending_referral_uid';
+const MY_REFERRAL_CODE_CACHE_PREFIX = 'jambix_my_ref_code_';
+let inMemoryPendingReferral: string | null = null;
 
 export interface ReferralData {
   id: string;
   referrerId: string;
+  referrerCode?: string;
   referredUserId: string;
   referredName: string;
   referredEmail: string;
@@ -1119,11 +1156,223 @@ export interface ReferralData {
   createdAt?: unknown;
 }
 
+export interface ReferralCodeRecord {
+  id: string;
+  code: string;
+  ownerId: string;
+  createdAt?: unknown;
+}
+
+export function isValidFiveDigitReferralCode(val: string | null | undefined): boolean {
+  return Boolean(val && /^\d{5}$/.test(val.trim()));
+}
+
+/**
+ * Computes a stable 5-digit code (10000-99999) from a UID using FNV-1a 32-bit hash.
+ * Used as the first candidate before claiming an atomic slot in /referralCodes/{code}.
+ */
+export function computeDeterministicFiveDigitCode(uid: string): string {
+  let hash = 2166136261;
+  for (let i = 0; i < uid.length; i++) {
+    hash ^= uid.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const unsigned = hash >>> 0;
+  const fiveDigit = 10000 + (unsigned % 90000);
+  return String(fiveDigit);
+}
+
+function generateRandomFiveDigitCode(): string {
+  const num = 10000 + Math.floor(Math.random() * 90000);
+  return String(num);
+}
+
+export function readCachedUserReferralCode(uid: string): string | null {
+  if (!uid) return null;
+  try {
+    const val = localStorage.getItem(`${MY_REFERRAL_CODE_CACHE_PREFIX}${uid}`);
+    if (val && /^\d{5}$/.test(val.trim())) {
+      return val.trim();
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function cacheUserReferralCode(uid: string, code: string): void {
+  if (!uid || !/^\d{5}$/.test(code.trim())) return;
+  try {
+    localStorage.setItem(`${MY_REFERRAL_CODE_CACHE_PREFIX}${uid}`, code.trim());
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/**
+ * Guarantees every authenticated student account has a permanent, globally unique 5-digit
+ * numeric referral code stored in both /users/{uid}.referralCode and /referralCodes/{code}.
+ */
+export async function ensureUserReferralCode(
+  uid?: string,
+  email?: string,
+  fullName?: string
+): Promise<string> {
+  const targetUid = uid || auth.currentUser?.uid || '';
+  if (!targetUid) return '';
+
+  const fallbackCode = readCachedUserReferralCode(targetUid) || computeDeterministicFiveDigitCode(targetUid);
+  if (!auth.currentUser || auth.currentUser.uid !== targetUid) {
+    return fallbackCode;
+  }
+
+  try {
+    const userRef = doc(db, 'users', targetUid);
+    const userSnap = await getDoc(userRef);
+    const userData = userSnap.exists() ? (userSnap.data() as UserProfileData) : null;
+
+    // 1. If the account already has a valid 5-digit referralCode on /users/{uid}, ensure registry doc exists and return it
+    if (userData?.referralCode && isValidFiveDigitReferralCode(userData.referralCode)) {
+      const existingCode = userData.referralCode.trim();
+      cacheUserReferralCode(targetUid, existingCode);
+      try {
+        const codeRef = doc(db, 'referralCodes', existingCode);
+        const codeSnap = await getDoc(codeRef);
+        if (!codeSnap.exists()) {
+          await setDoc(codeRef, {
+            id: existingCode,
+            code: existingCode,
+            ownerId: targetUid,
+            createdAt: serverTimestamp(),
+          });
+        }
+      } catch {
+        // ignore if already claimed or offline
+      }
+      return existingCode;
+    }
+
+    // 2. Otherwise claim a globally unique 5-digit code atomically in /referralCodes/{code}
+    const candidates: string[] = [computeDeterministicFiveDigitCode(targetUid)];
+    for (let i = 0; i < 18; i++) {
+      const rnd = generateRandomFiveDigitCode();
+      if (!candidates.includes(rnd)) candidates.push(rnd);
+    }
+
+    let claimedCode = '';
+    for (const candidate of candidates) {
+      const codeRef = doc(db, 'referralCodes', candidate);
+      try {
+        const codeSnap = await getDoc(codeRef);
+        if (codeSnap.exists()) {
+          const codeData = codeSnap.data() as ReferralCodeRecord;
+          if (codeData.ownerId === targetUid) {
+            claimedCode = candidate;
+            break;
+          }
+          // Already owned by a different account; try next candidate
+          continue;
+        }
+        await setDoc(codeRef, {
+          id: candidate,
+          code: candidate,
+          ownerId: targetUid,
+          createdAt: serverTimestamp(),
+        });
+        claimedCode = candidate;
+        break;
+      } catch (claimErr) {
+        if (isOfflineError(claimErr)) {
+          return fallbackCode;
+        }
+        // Likely simultaneous race on the same 5-digit code; try next candidate
+        continue;
+      }
+    }
+
+    if (!claimedCode) {
+      claimedCode = fallbackCode;
+    }
+
+    // 3. Persist the claimed 5-digit referralCode onto /users/{uid}
+    try {
+      if (userSnap.exists()) {
+        await updateDoc(userRef, {
+          referralCode: claimedCode,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const cleanEmail = (email || auth.currentUser.email || 'student@jambix.ng')
+          .trim()
+          .toLowerCase()
+          .slice(0, 120);
+        const cleanName = (fullName || auth.currentUser.displayName || cleanEmail.split('@')[0] || 'UTME Student')
+          .trim()
+          .slice(0, 120) || 'UTME Student';
+        await saveUserProfile({
+          id: targetUid,
+          email: cleanEmail,
+          fullName: cleanName,
+          registeredAt: Date.now(),
+          isActivated: true,
+          isEmailVerified: true,
+          referralCode: claimedCode,
+        });
+      }
+    } catch (saveErr) {
+      if (!isOfflineError(saveErr)) {
+        console.warn('ensureUserReferralCode profile save note:', saveErr);
+      }
+    }
+
+    cacheUserReferralCode(targetUid, claimedCode);
+    return claimedCode;
+  } catch (error) {
+    if (!isOfflineError(error)) {
+      console.warn('ensureUserReferralCode note:', error);
+    }
+    return fallbackCode;
+  }
+}
+
+/**
+ * Resolves a 5-digit referral code (or legacy UID/email referrer ID) to its owner UID.
+ */
+export async function resolveReferrerByCode(
+  rawInput: string
+): Promise<{ referrerId: string; referrerCode?: string } | null> {
+  const clean = (rawInput || '').trim();
+  if (!clean || !/^[a-zA-Z0-9_\-]{3,128}$/.test(clean)) return null;
+
+  if (isValidFiveDigitReferralCode(clean)) {
+    try {
+      const codeSnap = await getDoc(doc(db, 'referralCodes', clean));
+      if (codeSnap.exists()) {
+        const data = codeSnap.data() as ReferralCodeRecord;
+        if (data.ownerId && /^[a-zA-Z0-9_\-]{3,128}$/.test(data.ownerId)) {
+          return { referrerId: data.ownerId, referrerCode: clean };
+        }
+      }
+    } catch {
+      // Fallback: still record with referrerCode = clean so the referrer's query matches it
+    }
+    return { referrerId: clean, referrerCode: clean };
+  }
+
+  return { referrerId: clean };
+}
+
 export function savePendingReferralCode(referrerId: string): void {
   const clean = referrerId.trim();
   if (!clean || !/^[a-zA-Z0-9_\-]{3,128}$/.test(clean)) return;
+  inMemoryPendingReferral = clean;
   try {
     localStorage.setItem(PENDING_REFERRAL_STORAGE_KEY, clean);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    sessionStorage.setItem(PENDING_REFERRAL_STORAGE_KEY, clean);
   } catch {
     // ignore storage errors
   }
@@ -1131,31 +1380,48 @@ export function savePendingReferralCode(referrerId: string): void {
 
 export function getPendingReferralCode(): string | null {
   try {
-    const val = localStorage.getItem(PENDING_REFERRAL_STORAGE_KEY);
-    if (val && /^[a-zA-Z0-9_\-]{3,128}$/.test(val.trim())) {
-      return val.trim();
+    const lsVal = localStorage.getItem(PENDING_REFERRAL_STORAGE_KEY);
+    if (lsVal && /^[a-zA-Z0-9_\-]{3,128}$/.test(lsVal.trim())) {
+      return lsVal.trim();
     }
-    return null;
   } catch {
-    return null;
+    // ignore storage errors
   }
+  try {
+    const ssVal = sessionStorage.getItem(PENDING_REFERRAL_STORAGE_KEY);
+    if (ssVal && /^[a-zA-Z0-9_\-]{3,128}$/.test(ssVal.trim())) {
+      return ssVal.trim();
+    }
+  } catch {
+    // ignore storage errors
+  }
+  if (inMemoryPendingReferral && /^[a-zA-Z0-9_\-]{3,128}$/.test(inMemoryPendingReferral)) {
+    return inMemoryPendingReferral;
+  }
+  return null;
 }
 
 export function clearPendingReferralCode(): void {
+  inMemoryPendingReferral = null;
   try {
     localStorage.removeItem(PENDING_REFERRAL_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    sessionStorage.removeItem(PENDING_REFERRAL_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }
 }
 
 export async function recordStudentReferral(
-  referrerId: string,
+  referrerInput: string,
   referredName: string,
   referredEmail: string
 ): Promise<void> {
   if (!auth.currentUser) return;
-  const cleanReferrerId = referrerId.trim();
+  const cleanInput = (referrerInput || '').trim();
   const referredUserId = auth.currentUser.uid;
   const cleanName = (referredName || 'UTME Student').trim().slice(0, 120) || 'UTME Student';
   const cleanEmail = (referredEmail || auth.currentUser.email || 'student@jambix.ng')
@@ -1164,20 +1430,28 @@ export async function recordStudentReferral(
     .slice(0, 120);
   const authEmail = (auth.currentUser.email || '').trim().toLowerCase().slice(0, 120);
 
+  if (!cleanInput || !/^[a-zA-Z0-9_\-]{3,128}$/.test(cleanInput)) {
+    return;
+  }
+
+  // Resolve 5-digit code to owner UID (and keep the 5-digit referrerCode)
+  const resolved = await resolveReferrerByCode(cleanInput);
+  if (!resolved) return;
+
+  const myCachedCode = readCachedUserReferralCode(referredUserId);
   const selfIds = new Set<string>([
     referredUserId,
     sanitizeActivationId(cleanEmail),
     ...(authEmail ? [sanitizeActivationId(authEmail)] : []),
+    ...(myCachedCode ? [myCachedCode] : []),
   ]);
 
+  // Block self-referrals, but NEVER wipe localStorage if the URL still explicitly carries ?ref=
   if (
-    !cleanReferrerId ||
-    selfIds.has(cleanReferrerId) ||
-    !/^[a-zA-Z0-9_\-]{3,128}$/.test(cleanReferrerId)
+    selfIds.has(cleanInput) ||
+    selfIds.has(resolved.referrerId) ||
+    (resolved.referrerCode && selfIds.has(resolved.referrerCode))
   ) {
-    if (cleanReferrerId && selfIds.has(cleanReferrerId)) {
-      clearPendingReferralCode();
-    }
     return;
   }
 
@@ -1228,7 +1502,7 @@ export async function recordStudentReferral(
 
     const basePayload: Record<string, unknown> = {
       id,
-      referrerId: cleanReferrerId,
+      referrerId: resolved.referrerId,
       referredUserId,
       referredName: cleanName,
       referredEmail: cleanEmail,
@@ -1236,6 +1510,9 @@ export async function recordStudentReferral(
       basicActivated: alreadyActivated,
       createdAt: serverTimestamp(),
     };
+    if (resolved.referrerCode) {
+      basePayload.referrerCode = resolved.referrerCode;
+    }
     if (alreadyActivated) {
       basePayload.activatedAt = Date.now();
     }
@@ -1253,7 +1530,7 @@ export async function recordStudentReferral(
       if (alreadyActivated) {
         const fallbackPayload: Record<string, unknown> = {
           id,
-          referrerId: cleanReferrerId,
+          referrerId: resolved.referrerId,
           referredUserId,
           referredName: cleanName,
           referredEmail: cleanEmail,
@@ -1261,12 +1538,32 @@ export async function recordStudentReferral(
           basicActivated: false,
           createdAt: serverTimestamp(),
         };
+        if (resolved.referrerCode) {
+          fallbackPayload.referrerCode = resolved.referrerCode;
+        }
         await setDoc(refDoc, fallbackPayload);
         clearPendingReferralCode();
         await syncMyReferralBasicActivation(referredUserId);
       } else {
         throw writeErr;
       }
+    }
+
+    // Best-effort backup of referredByCode on /users/{uid}
+    try {
+      const userRef = doc(db, 'users', referredUserId);
+      const userSnap = await getDoc(userRef);
+      if (userSnap.exists()) {
+        const uData = userSnap.data() as UserProfileData;
+        if (!uData.referredByCode) {
+          await updateDoc(userRef, {
+            referredByCode: resolved.referrerCode || resolved.referrerId,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+    } catch {
+      // ignore optional profile backup failure
     }
   } catch (error) {
     if (isOfflineError(error)) {
@@ -1326,6 +1623,60 @@ export async function syncVerifiedReferralActivation(referralId: string): Promis
   }
 }
 
+/**
+ * Admin helper: if a student has referredByCode saved on /users/{uid} but their /referrals/ref_{uid}
+ * doc was somehow never created (e.g. signup network interruption), reconstruct and activate it now.
+ */
+async function ensureReferralDocFromUserProfileForAdmin(
+  referredUserId: string,
+  fallbackEmail: string,
+  isActivated: boolean
+): Promise<boolean> {
+  if (!isActivated || !referredUserId || !/^[a-zA-Z0-9_\-]+$/.test(referredUserId)) {
+    return false;
+  }
+  try {
+    const userSnap = await getDoc(doc(db, 'users', referredUserId));
+    if (!userSnap.exists()) return false;
+    const userData = userSnap.data() as UserProfileData;
+    const rawRefCode = (userData.referredByCode || '').trim();
+    if (!rawRefCode) return false;
+
+    const resolved = await resolveReferrerByCode(rawRefCode);
+    if (!resolved || resolved.referrerId === referredUserId) return false;
+
+    const refId = `ref_${referredUserId}`;
+    const cleanEmail = (userData.email || fallbackEmail || 'student@jambix.ng')
+      .trim()
+      .toLowerCase()
+      .slice(0, 120);
+    const cleanName = (userData.fullName || cleanEmail.split('@')[0] || 'UTME Student')
+      .trim()
+      .slice(0, 120) || 'UTME Student';
+
+    const payload: Record<string, unknown> = {
+      id: refId,
+      referrerId: resolved.referrerId,
+      referredUserId,
+      referredName: cleanName,
+      referredEmail: cleanEmail,
+      registeredAt: userData.registeredAt || Date.now(),
+      basicActivated: true,
+      activatedAt: Date.now(),
+      createdAt: serverTimestamp(),
+    };
+    if (resolved.referrerCode) {
+      payload.referrerCode = resolved.referrerCode;
+    }
+
+    await setDoc(doc(db, 'referrals', refId), payload);
+    return true;
+  } catch (err) {
+    console.warn('ensureReferralDocFromUserProfileForAdmin note:', err);
+    return false;
+  }
+}
+
 export async function syncReferralBasicActivation(
   referredUserId?: string,
   email?: string,
@@ -1346,6 +1697,15 @@ export async function syncReferralBasicActivation(
           activatedAt,
         });
         updatedIds.add(refId);
+      } else if (isActivated) {
+        const created = await ensureReferralDocFromUserProfileForAdmin(
+          referredUserId,
+          cleanEmail,
+          isActivated
+        );
+        if (created) {
+          updatedIds.add(refId);
+        }
       }
     }
 
@@ -1377,7 +1737,8 @@ export async function syncReferralBasicActivation(
  */
 export async function reconcileActivatedReferralsForAdmin(
   activations: AccountActivationData[],
-  basicRegistrations: BasicRegistrationData[]
+  basicRegistrations: BasicRegistrationData[],
+  users: UserProfileData[] = []
 ): Promise<number> {
   if (!auth.currentUser) return 0;
 
@@ -1409,6 +1770,8 @@ export async function reconcileActivatedReferralsForAdmin(
     return 0;
   }
 
+  let syncedCount = 0;
+
   try {
     const pendingQ = query(
       collection(db, 'referrals'),
@@ -1416,7 +1779,6 @@ export async function reconcileActivatedReferralsForAdmin(
       limit(500)
     );
     const snap = await getDocs(pendingQ);
-    let syncedCount = 0;
 
     await Promise.all(
       snap.docs.map(async (docSnap) => {
@@ -1443,14 +1805,42 @@ export async function reconcileActivatedReferralsForAdmin(
         }
       })
     );
-
-    return syncedCount;
   } catch (error) {
     if (!isOfflineError(error)) {
       console.warn('reconcileActivatedReferralsForAdmin note:', error);
     }
-    return 0;
   }
+
+  // Also ensure any activated user with referredByCode saved on their profile has a /referrals doc
+  if (users.length > 0) {
+    const referredActivatedUsers = users.filter((u) => {
+      if (!u.id || !u.referredByCode) return false;
+      const email = (u.email || '').trim().toLowerCase();
+      const basicEmail = basicEmailByUid.get(u.id) || '';
+      return (
+        activatedUserIds.has(u.id) ||
+        (email && activatedEmails.has(email)) ||
+        (basicEmail && activatedEmails.has(basicEmail))
+      );
+    });
+
+    await Promise.all(
+      referredActivatedUsers.map(async (u) => {
+        try {
+          const refDoc = doc(db, 'referrals', `ref_${u.id}`);
+          const snap = await getDoc(refDoc);
+          if (!snap.exists()) {
+            const created = await ensureReferralDocFromUserProfileForAdmin(u.id, u.email || '', true);
+            if (created) syncedCount += 1;
+          }
+        } catch {
+          // ignore individual failure
+        }
+      })
+    );
+  }
+
+  return syncedCount;
 }
 
 function normalizeReferrerIds(referrerIds: string | string[]): string[] {
@@ -1465,23 +1855,28 @@ function normalizeReferrerIds(referrerIds: string | string[]): string[] {
 }
 
 export async function getMyReferrals(
-  referrerIds: string | string[]
+  referrerIds: string | string[],
+  referrerCode?: string
 ): Promise<ReferralData[]> {
   const validIds = normalizeReferrerIds(referrerIds);
-  if (validIds.length === 0 || !auth.currentUser) {
+  const cleanCode =
+    referrerCode && isValidFiveDigitReferralCode(referrerCode) ? referrerCode.trim() : '';
+
+  if ((validIds.length === 0 && !cleanCode) || !auth.currentUser) {
     return [];
   }
   try {
+    const queries = validIds.map((rid) =>
+      query(collection(db, 'referrals'), where('referrerId', '==', rid), limit(200))
+    );
+    if (cleanCode) {
+      queries.push(
+        query(collection(db, 'referrals'), where('referrerCode', '==', cleanCode), limit(200))
+      );
+    }
+
     const snapshots = await Promise.all(
-      validIds.map((rid) =>
-        getDocs(
-          query(
-            collection(db, 'referrals'),
-            where('referrerId', '==', rid),
-            limit(200)
-          )
-        ).catch(() => null)
-      )
+      queries.map((q) => getDocs(q).catch(() => null))
     );
 
     const merged = new Map<string, ReferralData>();
@@ -1508,10 +1903,14 @@ export async function getMyReferrals(
 
 export function subscribeToMyReferrals(
   referrerIds: string | string[],
-  onUpdate: (referrals: ReferralData[]) => void
+  onUpdate: (referrals: ReferralData[]) => void,
+  referrerCode?: string
 ): () => void {
   const validIds = normalizeReferrerIds(referrerIds);
-  if (validIds.length === 0 || !auth.currentUser) {
+  const cleanCode =
+    referrerCode && isValidFiveDigitReferralCode(referrerCode) ? referrerCode.trim() : '';
+
+  if ((validIds.length === 0 && !cleanCode) || !auth.currentUser) {
     onUpdate([]);
     return () => {};
   }
@@ -1530,27 +1929,33 @@ export function subscribeToMyReferrals(
     onUpdate(sorted);
   };
 
+  const listeners = validIds.map((rid) => ({
+    key: `id:${rid}`,
+    q: query(collection(db, 'referrals'), where('referrerId', '==', rid), limit(200)),
+  }));
+  if (cleanCode) {
+    listeners.push({
+      key: `code:${cleanCode}`,
+      q: query(collection(db, 'referrals'), where('referrerCode', '==', cleanCode), limit(200)),
+    });
+  }
+
   const unsubscribers: Array<() => void> = [];
-  validIds.forEach((rid) => {
+  listeners.forEach(({ key, q }) => {
     try {
-      const q = query(
-        collection(db, 'referrals'),
-        where('referrerId', '==', rid),
-        limit(200)
-      );
       const unsub = onSnapshot(
         q,
         (snapshot) => {
           const items = snapshot.docs.map((d) => ({
-            ...d.data(),
+            ...(d.data() as Record<string, unknown>),
             id: d.id,
           })) as ReferralData[];
-          buckets.set(rid, items);
+          buckets.set(key, items);
           emitMerged();
         },
         (error) => {
           if (!isOfflineError(error)) {
-            console.warn(`subscribeToMyReferrals(${rid}) note:`, error);
+            console.warn(`subscribeToMyReferrals(${key}) note:`, error);
           }
         }
       );
@@ -1566,5 +1971,6 @@ export function subscribeToMyReferrals(
     unsubscribers.forEach((u) => u());
   };
 }
+
 
 

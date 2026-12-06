@@ -94,7 +94,13 @@ export const AuthContainer: React.FC = () => {
   const handleLogOut = async () => {
     await fbLogOut();
     setIsExplicitlyAuthenticated(false);
-    setCurrentScreen('login');
+    const urlRef = getValidatedReferralFromSearch(window.location.search);
+    if (urlRef) {
+      savePendingReferralCode(urlRef);
+      setCurrentScreen('signup');
+    } else {
+      setCurrentScreen('login');
+    }
   };
 
   // Only transition to StudentDashboard if the user has explicitly logged in during this active session

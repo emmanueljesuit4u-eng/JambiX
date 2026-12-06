@@ -87,7 +87,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   user,
   onLogOut,
 }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, studentProfile } = useAuth();
   const {
     isOnline,
     isSimulatedOffline,
@@ -210,15 +210,21 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     };
   }, [user?.email, currentUser?.uid]);
 
-  // Catch up any pending referral code and synchronize UNIPORT Basic activation to the referral doc
+  // Catch up any pending or profile-saved referral code and synchronize activation to the referral doc
   useEffect(() => {
     const uid = currentUser?.uid || auth.currentUser?.uid;
     if (!uid) return;
 
-    const pendingRef = getPendingReferralCode();
+    const pendingRef = getPendingReferralCode() || studentProfile?.referredByCode || '';
     if (pendingRef) {
-      const displayName = user?.name || currentUser?.displayName || auth.currentUser?.displayName || 'UTME Student';
-      const studentEmail = currentUser?.email || auth.currentUser?.email || user?.email || '';
+      const displayName =
+        studentProfile?.fullName ||
+        user?.name ||
+        currentUser?.displayName ||
+        auth.currentUser?.displayName ||
+        'UTME Student';
+      const studentEmail =
+        currentUser?.email || auth.currentUser?.email || user?.email || '';
       recordStudentReferral(pendingRef, displayName, studentEmail)
         .then(() => {
           if (isBasicActivated) {
@@ -229,7 +235,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     } else if (isBasicActivated) {
       syncMyReferralBasicActivation(uid).catch(() => {});
     }
-  }, [currentUser?.uid, isBasicActivated, user?.name, user?.email]);
+  }, [currentUser?.uid, isBasicActivated, user?.name, user?.email, studentProfile?.referredByCode, studentProfile?.fullName]);
 
   // Also monitor the email submitted in the Basic tab popup if different from login email
   useEffect(() => {

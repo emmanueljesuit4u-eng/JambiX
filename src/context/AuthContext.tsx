@@ -18,6 +18,8 @@ import {
   getOrCreateAccountActivation,
   getPendingReferralCode,
   recordStudentReferral,
+  ensureUserReferralCode,
+  readCachedUserReferralCode,
 } from '../lib/firestoreService';
 
 const PROFILE_DISPLAY_CACHE_KEY = 'jambix_profile_display_cache_v1';
@@ -100,6 +102,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const fallbackName =
         user.displayName || cached?.fullName || targetEmail.split('@')[0];
 
+      const cachedRefCode = readCachedUserReferralCode(user.uid) || undefined;
+
       // Immediately hydrate a safe display profile so returning students never wait on slow networks
       const instantFallback: UserProfileData = {
         id: user.uid,
@@ -110,6 +114,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         registeredAt: Date.now(),
         isActivated: true,
         isEmailVerified: true,
+        ...(cachedRefCode ? { referralCode: cachedRefCode } : {}),
       };
       setStudentProfile((prev) => (prev && prev.id === user.uid ? prev : instantFallback));
 
@@ -140,6 +145,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
           writeCachedProfileDisplay(user.uid, fallbackName, targetEmail);
         }
+
+        // Guarantee every account has its permanent unique 5-digit referral code
+        const resolvedEmail = profile?.email || targetEmail;
+        const resolvedName = profile?.fullName || fallbackName;
+        ensureUserReferralCode(user.uid, resolvedEmail, resolvedName)
+          .then((assignedCode) => {
+            if (!active || !assignedCode) return;
+            setStudentProfile((prev) =>
+              prev && prev.id === user.uid
+                ? { ...prev, referralCode: assignedCode }
+                : prev
+            );
+          })
+          .catch(() => {});
       } catch (err) {
         console.warn('Profile load note:', err);
       }
@@ -196,6 +215,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const user = result.user;
       const cloudAct = user.email ? await getOrCreateAccountActivation(user.email) : null;
       const existingProfile = await getUserProfile(user.uid);
+      const pendingRef = getPendingReferralCode();
       const profile: UserProfileData = {
         id: user.uid,
         email: user.email || '',
@@ -204,6 +224,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         preferredInstitution: existingProfile?.preferredInstitution || 'University of Lagos (UNILAG)',
         registeredAt: existingProfile?.registeredAt || cloudAct?.registeredAt || Date.now(),
         isActivated: Boolean(existingProfile?.isActivated || cloudAct?.isActivated),
+        ...(existingProfile?.referralCode ? { referralCode: existingProfile.referralCode } : {}),
+        ...(pendingRef && !existingProfile?.referredByCode ? { referredByCode: pendingRef } : {}),
         ...(existingProfile?.paymentReference || cloudAct?.paymentReference
           ? { paymentReference: existingProfile?.paymentReference || cloudAct?.paymentReference }
           : {}),
@@ -212,8 +234,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           : {}),
       };
       await saveUserProfile(profile);
+      const myCode = await ensureUserReferralCode(user.uid, profile.email, profile.fullName);
+      if (myCode) {
+        profile.referralCode = myCode;
+      }
       writeCachedProfileDisplay(user.uid, profile.fullName, profile.email);
-      const pendingRef = getPendingReferralCode();
       if (pendingRef) {
         await recordStudentReferral(pendingRef, profile.fullName, profile.email);
       }
