@@ -79,6 +79,7 @@ import {
   subscribeToBasicRegistrations,
   getAllBasicRegistrations,
   adminToggleBasicActivation,
+  reconcileActivatedReferralsForAdmin,
   BasicRegistrationData,
 } from '../../lib/firestoreService';
 import {
@@ -280,6 +281,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateHome }
       unsubBasic();
     };
   }, [isAuthorizedAdmin]);
+
+  // One-time-per-signature reconciliation so every already-activated referred student is synced to referrals
+  const lastReconciledSigRef = React.useRef<string>('');
+  useEffect(() => {
+    if (!isAuthorizedAdmin) return;
+    const activatedCount = activations.filter((a) => a.isActivated).length;
+    const basicActivatedCount = basicRegistrations.filter((b) => b.isActivated).length;
+    if (activatedCount === 0 && basicActivatedCount === 0) return;
+
+    const sig = `${activatedCount}:${basicActivatedCount}`;
+    if (lastReconciledSigRef.current === sig) return;
+    lastReconciledSigRef.current = sig;
+
+    reconcileActivatedReferralsForAdmin(activations, basicRegistrations).catch(() => {});
+  }, [isAuthorizedAdmin, activations, basicRegistrations]);
 
   // Fallback manual refresh trigger
   const loadAdminData = async () => {

@@ -96,6 +96,19 @@ export function isAllowedAppPath(rawPathname: string): boolean {
   return ALLOWED_EXACT_PATHS.has(normalized);
 }
 
+const SAFE_SHARE_TRACKER_KEYS = new Set<string>([
+  'fbclid',
+  'gclid',
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_content',
+  'utm_term',
+  'si',
+  'igsh',
+]);
+const SAFE_TRACKER_VALUE_RE = /^[a-zA-Z0-9._\-]{0,128}$/;
+
 export function isSafeQueryAndHash(
   normalizedPath: string,
   search: string,
@@ -118,18 +131,26 @@ export function isSafeQueryAndHash(
     return true;
   }
 
-  // Only allow the validated ?ref=<code> referral query parameter on the official root path
+  // Only allow the validated ?ref=<code> referral query parameter (and safe social share trackers) on the official root path
   if (normalizedPath !== '/') {
     return false;
   }
 
   try {
     const params = new URLSearchParams(search);
-    const keys = Array.from(params.keys());
-    if (keys.length === 0) return true;
-    if (keys.length !== 1 || keys[0] !== 'ref') return false;
-    const refVal = (params.get('ref') || '').trim();
-    return SAFE_REF_CODE_RE.test(refVal);
+    const entries = Array.from(params.entries());
+    if (entries.length === 0) return true;
+    for (const [key, rawVal] of entries) {
+      const val = rawVal.trim();
+      if (key === 'ref') {
+        if (!SAFE_REF_CODE_RE.test(val)) return false;
+      } else if (SAFE_SHARE_TRACKER_KEYS.has(key)) {
+        if (!SAFE_TRACKER_VALUE_RE.test(val)) return false;
+      } else {
+        return false;
+      }
+    }
+    return true;
   } catch {
     return false;
   }

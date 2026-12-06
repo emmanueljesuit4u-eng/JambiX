@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BarChart3,
@@ -20,7 +20,9 @@ import {
   getAccountActivation,
   getMyReferrals,
   sanitizeActivationId,
+  subscribeToAccountActivation,
   subscribeToMyReferrals,
+  syncVerifiedReferralActivation,
 } from '../../lib/firestoreService';
 import { OfflineTestResult } from '../../lib/offlineStorage';
 
@@ -46,26 +48,43 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
   const [verifiedActivatedIds, setVerifiedActivatedIds] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
   const [showPerformance, setShowPerformance] = useState(false);
+  const syncedReferralIdsRef = useRef<Set<string>>(new Set());
 
   const authUid = currentUser?.uid || auth.currentUser?.uid || '';
+  const authEmail = (currentUser?.email || auth.currentUser?.email || user.email || '').trim().toLowerCase();
 
   const referrerId = useMemo(() => {
     if (authUid) return authUid;
-    const raw = (user.email || user.identifier || user.name || 'student').trim();
+    const raw = (authEmail || user.identifier || user.name || 'student').trim();
     return sanitizeActivationId(raw);
-  }, [authUid, user.email, user.identifier, user.name]);
+  }, [authUid, authEmail, user.identifier, user.name]);
+
+  // Query both Firebase UID and sanitized-email ID so referrals from any link version are counted
+  const candidateReferrerIds = useMemo(() => {
+    const ids: string[] = [];
+    if (authUid) ids.push(authUid);
+    if (authEmail) {
+      const emailId = sanitizeActivationId(authEmail);
+      if (emailId && !ids.includes(emailId)) {
+        ids.push(emailId);
+      }
+    }
+    return ids;
+  }, [authUid, authEmail]);
+
+  const candidateIdsKey = candidateReferrerIds.join('|');
 
   const referralLink = useMemo(() => {
     return `https://jambi-x.vercel.app/?ref=${encodeURIComponent(referrerId)}`;
   }, [referrerId]);
 
   useEffect(() => {
-    if (!authUid) {
+    if (candidateReferrerIds.length === 0 || !authUid) {
       setReferrals([]);
       return;
     }
     let active = true;
-    getMyReferrals(authUid)
+    getMyReferrals(candidateReferrerIds)
       .then((items) => {
         if (active && items.length > 0) {
           setReferrals(items);
@@ -73,7 +92,7 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
       })
       .catch(() => {});
 
-    const unsubscribe = subscribeToMyReferrals(authUid, (items) => {
+    const unsubscribe = subscribeToMyReferrals(candidateReferrerIds, (items) => {
       if (active) {
         setReferrals(items);
       }
@@ -82,43 +101,80 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
       active = false;
       unsubscribe();
     };
-  }, [authUid]);
+  }, [authUid, candidateIdsKey]);
 
-  // Cross-check pending referrals against accountActivations so already-activated UNIPORT Basic students count immediately
+  const pendingReferralKey = useMemo(
+    () =>
+      referrals
+        .filter((r) => !r.basicActivated && r.referredEmail)
+        .map((r) => `${r.id}:${r.referredEmail.trim().toLowerCase()}`)
+        .sort()
+        .join('|'),
+    [referrals]
+  );
+
+  // Live cross-check pending referrals against accountActivations so every referred activated account counts immediately
   useEffect(() => {
     const pendingItems = referrals.filter((r) => !r.basicActivated && r.referredEmail);
     if (pendingItems.length === 0) return;
 
     let active = true;
-    Promise.all(
-      pendingItems.map(async (item) => {
-        const act = await getAccountActivation(item.referredEmail);
-        return { id: item.id, isActivated: Boolean(act?.isActivated) };
-      })
-    )
-      .then((results) => {
-        if (!active) return;
-        const updates: Record<string, boolean> = {};
-        results.forEach((res) => {
-          if (res.isActivated) {
-            updates[res.id] = true;
-          }
-        });
-        if (Object.keys(updates).length > 0) {
-          setVerifiedActivatedIds((prev) => ({ ...prev, ...updates }));
+    const handleActivationState = (refId: string, isActivated: boolean) => {
+      if (!active) return;
+      setVerifiedActivatedIds((prev) => {
+        if (Boolean(prev[refId]) === isActivated) return prev;
+        const next = { ...prev };
+        if (isActivated) {
+          next[refId] = true;
+        } else {
+          delete next[refId];
         }
-      })
-      .catch(() => {});
+        return next;
+      });
+      if (isActivated && !syncedReferralIdsRef.current.has(refId)) {
+        syncedReferralIdsRef.current.add(refId);
+        syncVerifiedReferralActivation(refId).catch(() => {
+          syncedReferralIdsRef.current.delete(refId);
+        });
+      } else if (!isActivated) {
+        syncedReferralIdsRef.current.delete(refId);
+      }
+    };
+
+    const unsubscribers: Array<() => void> = [];
+    pendingItems.forEach((item) => {
+      const cleanEmail = item.referredEmail.trim().toLowerCase();
+      getAccountActivation(cleanEmail)
+        .then((act) => {
+          if (act) {
+            handleActivationState(item.id, Boolean(act.isActivated));
+          }
+        })
+        .catch(() => {});
+
+      const unsub = subscribeToAccountActivation(cleanEmail, (act) => {
+        handleActivationState(item.id, Boolean(act?.isActivated));
+      });
+      unsubscribers.push(unsub);
+    });
 
     return () => {
       active = false;
+      unsubscribers.forEach((u) => u());
     };
-  }, [referrals]);
+  }, [pendingReferralKey]);
 
-  const countedReferrals = useMemo(
-    () => referrals.filter((r) => Boolean(r.basicActivated || verifiedActivatedIds[r.id])),
-    [referrals, verifiedActivatedIds]
-  );
+  const countedReferrals = useMemo(() => {
+    const seen = new Set<string>();
+    return referrals.filter((r) => {
+      const isCounted = Boolean(r.basicActivated || verifiedActivatedIds[r.id]);
+      if (!isCounted) return false;
+      const dedupeKey = r.referredUserId || r.id;
+      if (seen.has(dedupeKey)) return false;
+      seen.add(dedupeKey);
+      return true;
+    });
+  }, [referrals, verifiedActivatedIds]);
 
   const averagePerformancePct = useMemo(() => {
     if (!userTests || userTests.length === 0) return 0;
@@ -200,7 +256,7 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
               Your Unique Referral Link
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-              Share this link with a new person to register. A referral counts only when they activate the UNIPORT Basic test drill.
+              Share this link with a new person to register. Every referred account that gets activated is counted under your referral list.
             </p>
           </div>
 
@@ -295,7 +351,7 @@ export const ReferralDashboard: React.FC<ReferralDashboardProps> = ({
                 No activated referrals yet
               </p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Share your link above. A referral counts as 1 and shows the person&apos;s name here once they register and activate the UNIPORT Basic test drill.
+                Share your link above. Every referred student whose account is activated counts as 1 and shows their name here automatically.
               </p>
             </div>
           ) : (

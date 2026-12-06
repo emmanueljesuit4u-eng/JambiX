@@ -23,6 +23,8 @@ import {
   saveUserProfile,
   getAccountActivation,
   isAccountRegistered,
+  getPendingReferralCode,
+  recordStudentReferral,
   UserProfileData,
 } from '../../lib/firestoreService';
 
@@ -169,6 +171,15 @@ export const LogInPage: React.FC<LogInPageProps> = ({
             isEmailVerified: true,
           };
           saveUserProfile(newProfile).catch((e) => console.warn('Background profile sync note:', e));
+        }
+
+        const pendingRef = getPendingReferralCode();
+        if (pendingRef) {
+          recordStudentReferral(
+            pendingRef,
+            existingProf?.fullName || candidateName,
+            cleanEmail
+          ).catch(() => {});
         }
 
         setIsSubmitting(false);

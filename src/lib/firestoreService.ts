@@ -707,11 +707,13 @@ export async function adminToggleActivation(
 
     // Also synchronize any matching UNIPORT Basic tab submission(s) and collect matched userIds
     const matchedUserIds = new Set<string>();
+    const syncedBasicDocIds = new Set<string>();
     try {
       const basicQ = query(collection(db, 'basicRegistrations'), where('email', '==', cleanEmail));
       const basicSnap = await getDocs(basicQ);
       await Promise.all(
         basicSnap.docs.map((docSnap) => {
+          syncedBasicDocIds.add(docSnap.id);
           const d = docSnap.data() as BasicRegistrationData;
           if (d.userId) matchedUserIds.add(d.userId);
           else if (docSnap.id.startsWith('basic_')) {
@@ -735,6 +737,28 @@ export async function adminToggleActivation(
       });
     } catch (userLookupErr) {
       console.warn('users email lookup note:', userLookupErr);
+    }
+
+    // Also sync basicRegistrations/{basic_uid} for matched user IDs whose Basic form email differed from login email
+    if (matchedUserIds.size > 0) {
+      await Promise.all(
+        Array.from(matchedUserIds).map(async (uid) => {
+          const basicId = `basic_${uid}`;
+          if (syncedBasicDocIds.has(basicId)) return;
+          try {
+            const basicRef = doc(db, 'basicRegistrations', basicId);
+            const basicSnap = await getDoc(basicRef);
+            if (basicSnap.exists()) {
+              await updateDoc(basicRef, {
+                isActivated,
+                activatedAt: isActivated ? Date.now() : 0,
+              });
+            }
+          } catch {
+            // ignore optional cross-email basic sync failure
+          }
+        })
+      );
     }
 
     // Also synchronize any matching student referral record(s) for matched UIDs and email
@@ -1133,20 +1157,31 @@ export async function recordStudentReferral(
   if (!auth.currentUser) return;
   const cleanReferrerId = referrerId.trim();
   const referredUserId = auth.currentUser.uid;
-  if (
-    !cleanReferrerId ||
-    cleanReferrerId === referredUserId ||
-    !/^[a-zA-Z0-9_\-]{3,128}$/.test(cleanReferrerId)
-  ) {
-    return;
-  }
-
-  const id = `ref_${referredUserId}`;
   const cleanName = (referredName || 'UTME Student').trim().slice(0, 120) || 'UTME Student';
   const cleanEmail = (referredEmail || auth.currentUser.email || 'student@jambix.ng')
     .trim()
     .toLowerCase()
     .slice(0, 120);
+  const authEmail = (auth.currentUser.email || '').trim().toLowerCase().slice(0, 120);
+
+  const selfIds = new Set<string>([
+    referredUserId,
+    sanitizeActivationId(cleanEmail),
+    ...(authEmail ? [sanitizeActivationId(authEmail)] : []),
+  ]);
+
+  if (
+    !cleanReferrerId ||
+    selfIds.has(cleanReferrerId) ||
+    !/^[a-zA-Z0-9_\-]{3,128}$/.test(cleanReferrerId)
+  ) {
+    if (cleanReferrerId && selfIds.has(cleanReferrerId)) {
+      clearPendingReferralCode();
+    }
+    return;
+  }
+
+  const id = `ref_${referredUserId}`;
 
   try {
     const refDoc = doc(db, 'referrals', id);
@@ -1160,19 +1195,29 @@ export async function recordStudentReferral(
       return;
     }
 
-    // Check if the student is already UNIPORT Basic activated so the referral counts immediately
+    // Check if the student is already activated across basicRegistrations or accountActivations
     let alreadyActivated = false;
+    let basicRegEmail = '';
     try {
       const basicSnap = await getDoc(doc(db, 'basicRegistrations', `basic_${referredUserId}`));
-      if (basicSnap.exists() && Boolean((basicSnap.data() as BasicRegistrationData).isActivated)) {
-        alreadyActivated = true;
+      if (basicSnap.exists()) {
+        const basicData = basicSnap.data() as BasicRegistrationData;
+        basicRegEmail = (basicData.email || '').trim().toLowerCase();
+        if (basicData.isActivated) {
+          alreadyActivated = true;
+        }
       }
     } catch {
       // ignore read check failure
     }
-    if (!alreadyActivated && cleanEmail) {
+
+    const emailsToCheck = Array.from(
+      new Set([cleanEmail, authEmail, basicRegEmail].filter(Boolean))
+    );
+    for (const candidateEmail of emailsToCheck) {
+      if (alreadyActivated) break;
       try {
-        const actData = await getAccountActivation(cleanEmail);
+        const actData = await getAccountActivation(candidateEmail);
         if (actData?.isActivated) {
           alreadyActivated = true;
         }
@@ -1181,7 +1226,7 @@ export async function recordStudentReferral(
       }
     }
 
-    const payload: Record<string, unknown> = {
+    const basePayload: Record<string, unknown> = {
       id,
       referrerId: cleanReferrerId,
       referredUserId,
@@ -1192,11 +1237,37 @@ export async function recordStudentReferral(
       createdAt: serverTimestamp(),
     };
     if (alreadyActivated) {
-      payload.activatedAt = Date.now();
+      basePayload.activatedAt = Date.now();
     }
 
-    await setDoc(refDoc, payload);
-    clearPendingReferralCode();
+    try {
+      await setDoc(refDoc, basePayload);
+      clearPendingReferralCode();
+    } catch (writeErr) {
+      if (isOfflineError(writeErr)) {
+        console.warn('recordStudentReferral offline note');
+        return;
+      }
+      // Resilience fallback: if server-verified basicActivated: true failed due to a race,
+      // still persist the referral link with basicActivated: false and immediately sync activation.
+      if (alreadyActivated) {
+        const fallbackPayload: Record<string, unknown> = {
+          id,
+          referrerId: cleanReferrerId,
+          referredUserId,
+          referredName: cleanName,
+          referredEmail: cleanEmail,
+          registeredAt: Date.now(),
+          basicActivated: false,
+          createdAt: serverTimestamp(),
+        };
+        await setDoc(refDoc, fallbackPayload);
+        clearPendingReferralCode();
+        await syncMyReferralBasicActivation(referredUserId);
+      } else {
+        throw writeErr;
+      }
+    }
   } catch (error) {
     if (isOfflineError(error)) {
       console.warn('recordStudentReferral offline note');
@@ -1228,6 +1299,30 @@ export async function syncMyReferralBasicActivation(
     if (!isOfflineError(error)) {
       console.warn('syncMyReferralBasicActivation note:', error);
     }
+  }
+}
+
+/**
+ * Allows a referrer (or the referred student) to persist basicActivated: true on a referral
+ * record once Firestore rules verify the referred student is activated in basicRegistrations
+ * or accountActivations.
+ */
+export async function syncVerifiedReferralActivation(referralId: string): Promise<boolean> {
+  if (!auth.currentUser || !referralId || !/^[a-zA-Z0-9_\-]{3,128}$/.test(referralId)) {
+    return false;
+  }
+  try {
+    const refDoc = doc(db, 'referrals', referralId);
+    await updateDoc(refDoc, {
+      basicActivated: true,
+      activatedAt: Date.now(),
+    });
+    return true;
+  } catch (error) {
+    if (!isOfflineError(error)) {
+      console.warn('syncVerifiedReferralActivation note:', error);
+    }
+    return false;
   }
 }
 
@@ -1276,23 +1371,133 @@ export async function syncReferralBasicActivation(
   }
 }
 
-export async function getMyReferrals(referrerId: string): Promise<ReferralData[]> {
-  if (!referrerId || !auth.currentUser) {
+/**
+ * Admin-only background reconciliation: ensures every pending referral whose student is already
+ * activated in accountActivations or basicRegistrations is marked basicActivated: true.
+ */
+export async function reconcileActivatedReferralsForAdmin(
+  activations: AccountActivationData[],
+  basicRegistrations: BasicRegistrationData[]
+): Promise<number> {
+  if (!auth.currentUser) return 0;
+
+  const activatedEmails = new Set<string>();
+  activations.forEach((act) => {
+    if (act.isActivated && act.email) {
+      activatedEmails.add(act.email.trim().toLowerCase());
+    }
+  });
+
+  const activatedUserIds = new Set<string>();
+  const basicEmailByUid = new Map<string, string>();
+  basicRegistrations.forEach((reg) => {
+    const uid =
+      reg.userId || (reg.id.startsWith('basic_') ? reg.id.slice('basic_'.length) : '');
+    const regEmail = (reg.email || '').trim().toLowerCase();
+    if (uid && regEmail) {
+      basicEmailByUid.set(uid, regEmail);
+    }
+    if (reg.isActivated) {
+      if (uid) activatedUserIds.add(uid);
+      if (regEmail) activatedEmails.add(regEmail);
+    } else if (uid && regEmail && activatedEmails.has(regEmail)) {
+      activatedUserIds.add(uid);
+    }
+  });
+
+  if (activatedEmails.size === 0 && activatedUserIds.size === 0) {
+    return 0;
+  }
+
+  try {
+    const pendingQ = query(
+      collection(db, 'referrals'),
+      where('basicActivated', '==', false),
+      limit(500)
+    );
+    const snap = await getDocs(pendingQ);
+    let syncedCount = 0;
+
+    await Promise.all(
+      snap.docs.map(async (docSnap) => {
+        const refData = docSnap.data() as ReferralData;
+        const refEmail = (refData.referredEmail || '').trim().toLowerCase();
+        const refUid = refData.referredUserId || '';
+        const basicEmail = refUid ? basicEmailByUid.get(refUid) || '' : '';
+
+        const isStudentActivated =
+          (refUid && activatedUserIds.has(refUid)) ||
+          (refEmail && activatedEmails.has(refEmail)) ||
+          (basicEmail && activatedEmails.has(basicEmail));
+
+        if (!isStudentActivated) return;
+
+        try {
+          await updateDoc(doc(db, 'referrals', docSnap.id), {
+            basicActivated: true,
+            activatedAt: Date.now(),
+          });
+          syncedCount += 1;
+        } catch (err) {
+          console.warn(`reconcileActivatedReferralsForAdmin doc ${docSnap.id} note:`, err);
+        }
+      })
+    );
+
+    return syncedCount;
+  } catch (error) {
+    if (!isOfflineError(error)) {
+      console.warn('reconcileActivatedReferralsForAdmin note:', error);
+    }
+    return 0;
+  }
+}
+
+function normalizeReferrerIds(referrerIds: string | string[]): string[] {
+  const list = Array.isArray(referrerIds) ? referrerIds : [referrerIds];
+  return Array.from(
+    new Set(
+      list
+        .map((id) => (id || '').trim())
+        .filter((id) => /^[a-zA-Z0-9_\-]{3,128}$/.test(id))
+    )
+  );
+}
+
+export async function getMyReferrals(
+  referrerIds: string | string[]
+): Promise<ReferralData[]> {
+  const validIds = normalizeReferrerIds(referrerIds);
+  if (validIds.length === 0 || !auth.currentUser) {
     return [];
   }
   try {
-    const q = query(
-      collection(db, 'referrals'),
-      where('referrerId', '==', referrerId),
-      limit(200)
+    const snapshots = await Promise.all(
+      validIds.map((rid) =>
+        getDocs(
+          query(
+            collection(db, 'referrals'),
+            where('referrerId', '==', rid),
+            limit(200)
+          )
+        ).catch(() => null)
+      )
     );
-    const snapshot = await getDocs(q);
-    return snapshot.docs
-      .map((d) => ({
-        ...d.data(),
-        id: d.id,
-      } as ReferralData))
-      .sort((a, b) => (b.registeredAt || 0) - (a.registeredAt || 0));
+
+    const merged = new Map<string, ReferralData>();
+    snapshots.forEach((snapshot) => {
+      if (!snapshot) return;
+      snapshot.docs.forEach((d) => {
+        merged.set(d.id, {
+          ...d.data(),
+          id: d.id,
+        } as ReferralData);
+      });
+    });
+
+    return Array.from(merged.values()).sort(
+      (a, b) => (b.registeredAt || 0) - (a.registeredAt || 0)
+    );
   } catch (error) {
     if (!isOfflineError(error)) {
       console.warn('getMyReferrals note:', error);
@@ -1302,42 +1507,64 @@ export async function getMyReferrals(referrerId: string): Promise<ReferralData[]
 }
 
 export function subscribeToMyReferrals(
-  referrerId: string,
+  referrerIds: string | string[],
   onUpdate: (referrals: ReferralData[]) => void
 ): () => void {
-  if (!referrerId || !auth.currentUser) {
+  const validIds = normalizeReferrerIds(referrerIds);
+  if (validIds.length === 0 || !auth.currentUser) {
     onUpdate([]);
     return () => {};
   }
-  const path = 'referrals';
-  try {
-    const q = query(
-      collection(db, 'referrals'),
-      where('referrerId', '==', referrerId),
-      limit(200)
+
+  const buckets = new Map<string, ReferralData[]>();
+  const emitMerged = () => {
+    const merged = new Map<string, ReferralData>();
+    buckets.forEach((items) => {
+      items.forEach((item) => {
+        merged.set(item.id, item);
+      });
+    });
+    const sorted = Array.from(merged.values()).sort(
+      (a, b) => (b.registeredAt || 0) - (a.registeredAt || 0)
     );
-    return onSnapshot(
-      q,
-      (snapshot) => {
-        const items = snapshot.docs
-          .map((d) => ({
+    onUpdate(sorted);
+  };
+
+  const unsubscribers: Array<() => void> = [];
+  validIds.forEach((rid) => {
+    try {
+      const q = query(
+        collection(db, 'referrals'),
+        where('referrerId', '==', rid),
+        limit(200)
+      );
+      const unsub = onSnapshot(
+        q,
+        (snapshot) => {
+          const items = snapshot.docs.map((d) => ({
             ...d.data(),
             id: d.id,
-          } as ReferralData))
-          .sort((a, b) => (b.registeredAt || 0) - (a.registeredAt || 0));
-        onUpdate(items);
-      },
-      (error) => {
-        if (!isOfflineError(error)) {
-          console.warn('subscribeToMyReferrals note:', error);
+          })) as ReferralData[];
+          buckets.set(rid, items);
+          emitMerged();
+        },
+        (error) => {
+          if (!isOfflineError(error)) {
+            console.warn(`subscribeToMyReferrals(${rid}) note:`, error);
+          }
         }
+      );
+      unsubscribers.push(unsub);
+    } catch (error) {
+      if (!isOfflineError(error)) {
+        handleFirestoreError(error, OperationType.LIST, 'referrals');
       }
-    );
-  } catch (error) {
-    if (!isOfflineError(error)) {
-      handleFirestoreError(error, OperationType.LIST, path);
     }
-    return () => {};
-  }
+  });
+
+  return () => {
+    unsubscribers.forEach((u) => u());
+  };
 }
+
 

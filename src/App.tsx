@@ -14,10 +14,12 @@ import { UnauthorizedAccessScreen } from './components/common/UnauthorizedAccess
 import {
   AccessGuardResult,
   OFFICIAL_APP_URL,
+  getValidatedReferralFromSearch,
   getWindowAccessGuard,
   isAllowedAppPath,
   normalizeAppPath,
 } from './lib/accessGuard';
+import { savePendingReferralCode } from './lib/firestoreService';
 
 const LaunchSplashSync: React.FC = () => {
   const { loading } = useAuth();
@@ -36,9 +38,16 @@ const LaunchSplashSync: React.FC = () => {
 };
 
 export default function App() {
-  const [guardResult, setGuardResult] = useState<AccessGuardResult>(() =>
-    getWindowAccessGuard()
-  );
+  const [guardResult, setGuardResult] = useState<AccessGuardResult>(() => {
+    const initial = getWindowAccessGuard();
+    if (initial.allowed && typeof window !== 'undefined') {
+      const refCode = getValidatedReferralFromSearch(window.location.search);
+      if (refCode) {
+        savePendingReferralCode(refCode);
+      }
+    }
+    return initial;
+  });
 
   const syncAccessGuard = useCallback(() => {
     const next = getWindowAccessGuard();
@@ -49,8 +58,14 @@ export default function App() {
         // Fallback to blocked UI if redirect is prevented
       }
     }
-    if (next.allowed && window.location.pathname === '/index.html') {
-      window.history.replaceState({}, '', '/' + (window.location.search || ''));
+    if (next.allowed) {
+      const refCode = getValidatedReferralFromSearch(window.location.search);
+      if (refCode) {
+        savePendingReferralCode(refCode);
+      }
+      if (window.location.pathname === '/index.html') {
+        window.history.replaceState({}, '', '/' + (window.location.search || ''));
+      }
     }
     setGuardResult(next);
   }, []);
