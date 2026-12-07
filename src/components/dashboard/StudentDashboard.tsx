@@ -55,6 +55,7 @@ import { PWAInstallButton } from '../common/PWAInstallButton';
 import { QuestionImageDisplay } from '../common/QuestionImageDisplay';
 import { auth } from '../../lib/firebase';
 import {
+  getUserProfile,
   getUserTestResults,
   submitBasicRegistration,
   hasSubmittedBasicRegistration,
@@ -64,6 +65,8 @@ import {
   getPendingReferralCode,
   recordStudentReferral,
   syncMyReferralBasicActivation,
+  markWhatsappChannelFollowed,
+  NEW_WHATSAPP_CHANNEL_URL,
 } from '../../lib/firestoreService';
 import {
   getLocalTestResults,
@@ -87,7 +90,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   user,
   onLogOut,
 }) => {
-  const { currentUser, studentProfile } = useAuth();
+  const { currentUser, studentProfile, setStudentProfile } = useAuth();
   const {
     isOnline,
     isSimulatedOffline,
@@ -113,6 +116,142 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [isCbtModalOpen, setIsCbtModalOpen] = useState(false);
   const [activeTest, setActiveTest] = useState<{ title: string; type: string; subject?: string; year?: number }>({ title: '', type: '' });
   const [userTests, setUserTests] = useState<OfflineTestResult[]>([]);
+
+  // New JambiX WhatsApp Channel Migration Popup (persistent per student across sessions & devices)
+  const resolvedStudentUid = currentUser?.uid || auth.currentUser?.uid || '';
+  const resolvedStudentEmail = (user?.email || currentUser?.email || studentProfile?.email || '').trim().toLowerCase();
+
+  const checkLocalWhatsappChannelFollowed = (uid?: string, email?: string): boolean => {
+    try {
+      const cleanEmail = (email || '').trim().toLowerCase();
+      if (uid && localStorage.getItem(`jambix_wa_channel_v2_followed_${uid}`) === '1') return true;
+      if (cleanEmail && localStorage.getItem(`jambix_wa_channel_v2_followed_${cleanEmail}`) === '1') return true;
+    } catch {
+      // ignore storage errors
+    }
+    return false;
+  };
+
+  const persistLocalWhatsappChannelFollowed = (uid?: string, email?: string) => {
+    try {
+      const cleanEmail = (email || '').trim().toLowerCase();
+      if (uid) localStorage.setItem(`jambix_wa_channel_v2_followed_${uid}`, '1');
+      if (cleanEmail) localStorage.setItem(`jambix_wa_channel_v2_followed_${cleanEmail}`, '1');
+      const clickKey = uid || cleanEmail || 'student';
+      sessionStorage.removeItem(`jambix_wa_channel_v2_clicked_${clickKey}`);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const [hasFollowedNewChannel, setHasFollowedNewChannel] = useState<boolean>(() =>
+    Boolean(
+      studentProfile?.whatsappChannelFollowed ||
+      checkLocalWhatsappChannelFollowed(
+        currentUser?.uid || auth.currentUser?.uid || '',
+        user?.email || currentUser?.email || studentProfile?.email || ''
+      )
+    )
+  );
+  const [isCheckingWhatsappFollow, setIsCheckingWhatsappFollow] = useState<boolean>(() =>
+    !Boolean(
+      studentProfile?.whatsappChannelFollowed ||
+      checkLocalWhatsappChannelFollowed(
+        currentUser?.uid || auth.currentUser?.uid || '',
+        user?.email || currentUser?.email || studentProfile?.email || ''
+      )
+    )
+  );
+  const [hasClickedNewChannelLink, setHasClickedNewChannelLink] = useState<boolean>(() => {
+    try {
+      const clickKey =
+        currentUser?.uid ||
+        auth.currentUser?.uid ||
+        (user?.email || currentUser?.email || studentProfile?.email || '').trim().toLowerCase() ||
+        'student';
+      return sessionStorage.getItem(`jambix_wa_channel_v2_clicked_${clickKey}`) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [isSavingWhatsappFollow, setIsSavingWhatsappFollow] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    if (
+      studentProfile?.whatsappChannelFollowed ||
+      checkLocalWhatsappChannelFollowed(resolvedStudentUid, resolvedStudentEmail)
+    ) {
+      persistLocalWhatsappChannelFollowed(resolvedStudentUid, resolvedStudentEmail);
+      setHasFollowedNewChannel(true);
+      setIsCheckingWhatsappFollow(false);
+      return;
+    }
+
+    if (!resolvedStudentUid) {
+      setIsCheckingWhatsappFollow(false);
+      return;
+    }
+
+    Promise.race([
+      getUserProfile(resolvedStudentUid),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
+    ])
+      .then((cloudProfile) => {
+        if (!active) return;
+        if (cloudProfile?.whatsappChannelFollowed) {
+          persistLocalWhatsappChannelFollowed(resolvedStudentUid, resolvedStudentEmail || cloudProfile.email);
+          setHasFollowedNewChannel(true);
+          setStudentProfile((prev) =>
+            prev ? { ...prev, whatsappChannelFollowed: true } : cloudProfile
+          );
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsCheckingWhatsappFollow(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [resolvedStudentUid, resolvedStudentEmail, studentProfile?.whatsappChannelFollowed, setStudentProfile]);
+
+  const handleNewChannelLinkClick = () => {
+    setHasClickedNewChannelLink(true);
+    try {
+      const clickKey = resolvedStudentUid || resolvedStudentEmail || 'student';
+      sessionStorage.setItem(`jambix_wa_channel_v2_clicked_${clickKey}`, '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handleConfirmNewChannelFollowed = async () => {
+    if (!hasClickedNewChannelLink || isSavingWhatsappFollow) return;
+    setIsSavingWhatsappFollow(true);
+    persistLocalWhatsappChannelFollowed(resolvedStudentUid, resolvedStudentEmail);
+    setStudentProfile((prev) => (prev ? { ...prev, whatsappChannelFollowed: true } : prev));
+
+    try {
+      await Promise.race([
+        markWhatsappChannelFollowed(
+          resolvedStudentEmail || undefined,
+          user?.name || studentProfile?.fullName || undefined
+        ),
+        new Promise<void>((resolve) => setTimeout(resolve, 1500)),
+      ]);
+    } catch {
+      // Local persistence already recorded; Firestore will sync on next online session
+    } finally {
+      setIsSavingWhatsappFollow(false);
+      setHasFollowedNewChannel(true);
+      showToast('Thank you for following the new JambiX WhatsApp Channel!');
+    }
+  };
+
+  const showWhatsappChannelPopup = !isCheckingWhatsappFollow && !hasFollowedNewChannel;
 
   // Basic Tab Form Popup State
   const [isBasicFormOpen, setIsBasicFormOpen] = useState(false);
@@ -828,7 +967,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                       </div>
                     </div>
                     <a
-                      href="https://whatsapp.com/channel/0029VbDWWdJ3gvWeRGLswJ06"
+                      href={NEW_WHATSAPP_CHANNEL_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="shrink-0 px-3 py-1.5 bg-[#25D366] hover:bg-[#20ba59] active:scale-99 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 shadow-2xs shadow-emerald-600/25 transition-all cursor-pointer"
@@ -843,7 +982,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
                       <p>© {new Date().getFullYear()} JAMB UTME Prep Hub. All curriculum citations verified against official textbooks.</p>
                       <a
-                        href="https://whatsapp.com/channel/0029VbDWWdJ3gvWeRGLswJ06"
+                        href={NEW_WHATSAPP_CHANNEL_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1.5 font-bold text-[#25D366] hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
@@ -1806,6 +1945,110 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
       {/* OPay Activation Paywall Modal */}
       <ActivationPaywallModal showToast={showToast} />
+
+      {/* Required New JambiX WhatsApp Channel Follow Popup (Non-dismissible until followed) */}
+      {showWhatsappChannelPopup && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="new-whatsapp-channel-title"
+          className="fixed inset-0 z-[70] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+        >
+          <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-emerald-200 dark:border-emerald-800/80 shadow-2xl overflow-hidden my-auto">
+            {/* Top Banner */}
+            <div className="bg-gradient-to-r from-[#128C7E] via-[#1ea957] to-[#25D366] px-6 py-5 text-white">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-xs border border-white/25 flex items-center justify-center shrink-0 shadow-sm">
+                  <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-100">
+                    Important Notice · Channel Update
+                  </p>
+                  <h3
+                    id="new-whatsapp-channel-title"
+                    className="text-lg font-black leading-tight tracking-tight"
+                  >
+                    Follow JambiX New WhatsApp Channel
+                  </h3>
+                </div>
+              </div>
+            </div>
+
+            {/* Body */}
+            <div className="p-6 space-y-5">
+              <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-xs sm:text-sm text-amber-950 dark:text-amber-100 leading-relaxed font-medium">
+                  Our previous JambiX WhatsApp channel will soon be deactivated. Follow our new official channel now so you don&apos;t miss JAMB updates, CBT drills, and announcements.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 space-y-1.5">
+                <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  Join our new channel here:
+                </p>
+                <a
+                  href={NEW_WHATSAPP_CHANNEL_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleNewChannelLinkClick}
+                  className="block text-xs font-semibold text-emerald-700 dark:text-emerald-400 underline break-all hover:text-emerald-800 dark:hover:text-emerald-300 transition-colors"
+                >
+                  {NEW_WHATSAPP_CHANNEL_URL}
+                </a>
+              </div>
+
+              <div className="space-y-3">
+                <a
+                  href={NEW_WHATSAPP_CHANNEL_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={handleNewChannelLinkClick}
+                  className="w-full py-3.5 px-5 bg-[#25D366] hover:bg-[#20ba59] active:scale-[0.99] text-white font-extrabold text-sm rounded-2xl shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>
+                    {hasClickedNewChannelLink
+                      ? 'Open JambiX WhatsApp Channel Again'
+                      : 'Click to Follow New WhatsApp Channel'}
+                  </span>
+                  <ExternalLink className="w-4 h-4" />
+                </a>
+
+                {hasClickedNewChannelLink ? (
+                  <button
+                    type="button"
+                    onClick={handleConfirmNewChannelFollowed}
+                    disabled={isSavingWhatsappFollow}
+                    className="w-full py-3.5 px-5 bg-emerald-700 hover:bg-emerald-800 active:scale-[0.99] text-white font-extrabold text-sm rounded-2xl shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-60"
+                  >
+                    {isSavingWhatsappFollow ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>I Have Followed — Continue to Dashboard</span>
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-center">
+                    <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 leading-snug">
+                      Tap the green button above to open WhatsApp and follow the new channel. Once you follow, return here to continue to your dashboard.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Floating Toast Notification */}
       {toastMessage && (

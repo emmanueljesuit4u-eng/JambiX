@@ -132,10 +132,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (!active) return;
         if (profile) {
           setStudentProfile((prev) => {
-            if (prev && prev.id === user.uid && prev.fullName && !profile.fullName) {
-              return { ...profile, fullName: prev.fullName };
+            const preservedWhatsappFollowed = Boolean(
+              profile.whatsappChannelFollowed || prev?.whatsappChannelFollowed
+            );
+            const mergedProfile: UserProfileData = {
+              ...profile,
+              ...(preservedWhatsappFollowed ? { whatsappChannelFollowed: true } : {}),
+            };
+            if (prev && prev.id === user.uid && prev.fullName && !mergedProfile.fullName) {
+              return { ...mergedProfile, fullName: prev.fullName };
             }
-            return profile;
+            return mergedProfile;
           });
           writeCachedProfileDisplay(
             user.uid,

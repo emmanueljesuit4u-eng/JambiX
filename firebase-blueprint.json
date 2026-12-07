@@ -74,6 +74,10 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
+        "whatsappChannelFollowed": {
+          "type": "boolean",
+          "description": "Whether the student has followed the new JambiX WhatsApp channel"
+        },
         "createdAt": {
           "type": "string",
           "description": "Server timestamp of registration"

@@ -36,9 +36,13 @@ export interface UserProfileData {
   isEmailVerified?: boolean;
   referralCode?: string;
   referredByCode?: string;
+  whatsappChannelFollowed?: boolean;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+export const NEW_WHATSAPP_CHANNEL_URL =
+  'https://whatsapp.com/channel/0029Vb9Nx1J4o7qHWILTVw0g';
 
 export const LEADERBOARD_SESSION_START_MS = 1775010000000;
 
@@ -182,6 +186,12 @@ export async function saveUserProfile(profile: UserProfileData): Promise<void> {
       payload.referredByCode = incomingReferredBy;
     }
 
+    if (existing?.whatsappChannelFollowed === true || profile.whatsappChannelFollowed === true) {
+      payload.whatsappChannelFollowed = true;
+    } else if (typeof profile.whatsappChannelFollowed === 'boolean') {
+      payload.whatsappChannelFollowed = profile.whatsappChannelFollowed;
+    }
+
     if (existing?.createdAt) {
       payload.createdAt = existing.createdAt;
     } else if (profile.createdAt) {
@@ -197,6 +207,45 @@ export async function saveUserProfile(profile: UserProfileData): Promise<void> {
       return;
     }
     console.warn('Firestore saveUserProfile error note:', error);
+  }
+}
+
+export async function markWhatsappChannelFollowed(
+  email?: string,
+  fullName?: string
+): Promise<void> {
+  if (!auth.currentUser) return;
+  const targetId = auth.currentUser.uid;
+  try {
+    const userRef = doc(db, 'users', targetId);
+    const snap = await getDoc(userRef);
+    if (snap.exists()) {
+      await updateDoc(userRef, {
+        whatsappChannelFollowed: true,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const cleanEmail = (email || auth.currentUser.email || 'student@jambix.ng')
+        .trim()
+        .toLowerCase()
+        .slice(0, 120);
+      const cleanName = (fullName || auth.currentUser.displayName || cleanEmail.split('@')[0] || 'UTME Student')
+        .trim()
+        .slice(0, 120) || 'UTME Student';
+      await saveUserProfile({
+        id: targetId,
+        email: cleanEmail,
+        fullName: cleanName,
+        registeredAt: Date.now(),
+        isActivated: true,
+        isEmailVerified: true,
+        whatsappChannelFollowed: true,
+      });
+    }
+  } catch (error) {
+    if (!isOfflineError(error)) {
+      console.warn('markWhatsappChannelFollowed note:', error);
+    }
   }
 }
 
