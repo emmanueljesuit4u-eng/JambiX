@@ -2,16 +2,18 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * UNIPORT BASIC QUESTION BANK — MATHEMATICS (QUESTIONS 1–500)
+ * UNIPORT BASIC QUESTION BANK — MATHEMATICS (QUESTIONS 1–600)
  * Covers:
  * - Set 1 (Q1–100): Foundation & UTME Core across Number Bases, Indices/Logarithms/Sets, Algebra, Geometry/Trig, Calculus, Statistics/Probability
  * - Set 2 (Q101–200): Advanced Practice Set 2 across all 6 Mathematics syllabus clusters
  * - Set 3 (Q201–300): Calculus Intensive — Differentiation (Q201–250) & Integration (Q251–300)
  * - Set 4 (Q301–500): MTH 010.1 — Fractions & Approximations (Q301–400) & Measurement (Q401–500)
+ * - Set 5 (Q501–600): Fractions and Approximations (Fractions & BODMAS, Decimals & Significant Figures, Simple Interest & Profit/Loss, Ratio/Proportion/Rates, Standard Form)
  */
 
 import type { BasicBankQuestion } from './basicEnglishBank';
 import { BASIC_MATHEMATICS_MTH0101_ITEMS } from './basicMathematicsMth0101Bank';
+import { BASIC_MATHEMATICS_FRACTIONS_APPROX_ITEMS } from './basicMathematicsFractionsApproxBank';
 
 const BASIC_MATHEMATICS_CORE_ITEMS: BasicBankQuestion[] = [
   // Section A: Number Bases, Fractions, Percentages and Approximations (Q1–20)
@@ -4838,4 +4840,5 @@ const BASIC_MATHEMATICS_CORE_ITEMS: BasicBankQuestion[] = [
 export const BASIC_MATHEMATICS_ITEMS: BasicBankQuestion[] = [
   ...BASIC_MATHEMATICS_CORE_ITEMS,
   ...BASIC_MATHEMATICS_MTH0101_ITEMS,
+  ...BASIC_MATHEMATICS_FRACTIONS_APPROX_ITEMS,
 ];

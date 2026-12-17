@@ -3,15 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * UNIPORT BASIC BIOLOGY QUESTION BANK
- * 500 MULTIPLE-CHOICE BIOLOGY QUESTIONS ACROSS ALL SYLLABUS BRANCHES:
- * - Part 1 (Q1–100): Biological Organisation (Cells, Tissues, Organs, Systems, Colonial Life & Complexity)
+ * 600 MULTIPLE-CHOICE BIOLOGY QUESTIONS ACROSS ALL SYLLABUS BRANCHES:
+ * - Part 1 (Q1–100):   Biological Organisation (Cells, Tissues, Organs, Systems, Colonial Life & Complexity)
  * - Part 2 (Q101–200): Vertebrates (Agnatha, Chondrichthyes, Osteichthyes, Amphibia, Reptilia, Aves, Mammalia)
  * - Part 3 (Q201–400): Invertebrates (Symmetry, Germ Layers, Coelom, Porifera, Coelenterata, Worms, Mollusca, Arthropoda, Echinodermata)
  * - Part 4 (Q401–500): Animal Nutrition (Fundamentals, Carbohydrates, Proteins, Lipids, Vitamins, Minerals/Water/Roughage, Balanced Diet & Food Tests)
+ * - Part 5 (Q501–600): Animal Nutrition (Advanced & Food Tests — General Nutrition, Vitamins, Minerals/Water/Roughage & Diet, Starch/Sugars Tests, Protein/Lipid Tests)
  */
 
 import type { VerifiedQuestion } from './verifiedTextbooks';
 import { BASIC_BIOLOGY_ANIMAL_NUTRITION_ITEMS } from './basicBiologyAnimalNutritionBank';
+import { BASIC_BIOLOGY_ANIMAL_NUTRITION_SET2_ITEMS } from './basicBiologyAnimalNutritionSet2Bank';
 
 export function getBasicQuestionSignature(
   text: string,
@@ -65,7 +67,8 @@ export interface BasicBiologyItem {
     | 'Part 1: Biological Organisation'
     | 'Part 2: Vertebrates'
     | 'Part 3: Invertebrates'
-    | 'Part 4: Animal Nutrition';
+    | 'Part 4: Animal Nutrition'
+    | 'Part 5: Animal Nutrition (Advanced & Food Tests)';
   topicCluster: string;
   topic: string;
   text: string;
@@ -102,6 +105,11 @@ export const BASIC_BIOLOGY_TOPIC_CLUSTERS = [
   'Animal Nutrition: Mineral Salts, Water & Roughage',
   'Animal Nutrition: Balanced Diet & Nutritional Needs',
   'Animal Nutrition: Practical Biochemistry & Food Tests',
+  'Animal Nutrition Set 2: General Nutrition & Food Classes',
+  'Animal Nutrition Set 2: Vitamins & Deficiency Diseases',
+  'Animal Nutrition Set 2: Mineral Salts, Water, Roughage & Diet',
+  'Animal Nutrition Set 2: Food Tests for Starch & Sugars',
+  'Animal Nutrition Set 2: Food Tests for Proteins, Lipids & Analysis',
 ] as const;
 
 const BASIC_BIOLOGY_CORE_ITEMS: BasicBiologyItem[] = [
@@ -6524,6 +6532,7 @@ const BASIC_BIOLOGY_CORE_ITEMS: BasicBiologyItem[] = [
 export const BASIC_BIOLOGY_ITEMS: BasicBiologyItem[] = [
   ...BASIC_BIOLOGY_CORE_ITEMS,
   ...BASIC_BIOLOGY_ANIMAL_NUTRITION_ITEMS,
+  ...BASIC_BIOLOGY_ANIMAL_NUTRITION_SET2_ITEMS,
 ];
 
 function shuffleItems<T>(arr: T[]): T[] {
@@ -6539,11 +6548,12 @@ function shuffleItems<T>(arr: T[]): T[] {
  * Generates a balanced UNIPORT Basic Biology CBT mock exam (e.g., 100 or 50 questions).
  *
  * Balanced Topic Distribution During Tests:
- * Round-robins evenly across all 22 topic clusters spanning:
+ * Round-robins evenly across all 27 topic clusters spanning:
  * - Part 1: Biological Organisation
  * - Part 2: Vertebrates
  * - Part 3: Invertebrates
  * - Part 4: Animal Nutrition
+ * - Part 5: Animal Nutrition (Advanced & Food Tests)
  * ensuring every 100- or 50-question CBT mock exam draws evenly from all branches
  * of the syllabus without clustering into any single topic or repeating within a session.
  */

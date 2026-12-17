@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * UNIPORT BASIC QUESTION BANK — USE OF ENGLISH (QUESTIONS 1–300)
+ * UNIPORT BASIC QUESTION BANK — USE OF ENGLISH (QUESTIONS 1–400)
  * Covers:
  * - Set 1 (Q1–100):   Comprehension & Summary, Lexis & Structure, Oral Forms
  * - Set 2 (Q101–200): Tough UTME-Style Comprehension Skills, Lexis & Structure (Synonyms,
@@ -11,9 +11,12 @@
  *                     Modal Auxiliaries, Transitive/Intransitive/Linking, Regular/Irregular/
  *                     Finite/Non-finite, Dynamic/Stative/Phrasal/Causative, Forms/Tense/Aspect,
  *                     Voice/Mood/Agreement)
+ * - Set 4 (Q301–400): Word Classes (Open & Closed Classes, Nouns & Grammatical Functions,
+ *                     Types of Nouns, Countable & Uncountable Nouns, Advanced Analysis)
  */
 
 import { BASIC_ENGLISH_VERBS_ITEMS } from './basicEnglishVerbsBank';
+import { BASIC_ENGLISH_WORD_CLASSES_ITEMS } from './basicEnglishWordClassesBank';
 
 export interface BasicBankQuestion {
   id: string;
@@ -3264,4 +3267,5 @@ const BASIC_ENGLISH_CORE_ITEMS: BasicBankQuestion[] = [
 export const BASIC_ENGLISH_ITEMS: BasicBankQuestion[] = [
   ...BASIC_ENGLISH_CORE_ITEMS,
   ...BASIC_ENGLISH_VERBS_ITEMS,
+  ...BASIC_ENGLISH_WORD_CLASSES_ITEMS,
 ];

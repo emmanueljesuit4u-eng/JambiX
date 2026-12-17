@@ -2,22 +2,25 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * UNIPORT BASIC QUESTION BANK (1,900 QUESTIONS ACROSS 5 SUBJECTS)
+ * UNIPORT BASIC QUESTION BANK (2,200 QUESTIONS ACROSS 5 SUBJECTS)
  * Completely isolated from the JAMB UTME bank.
  *
  * Composition:
- * - Use of English: 300 questions (13 balanced clusters across Set 1 Q1–100, Set 2 Q101–200,
- *                                  and Set 3 Q201–300 Verbs: Comprehension & Summary,
- *                                  Lexis/Synonyms/Antonyms/Spelling, Grammar/Concord/Sentence Structure,
- *                                  Idioms & Figurative Language, Oral Forms, plus 8 Verbs clusters)
- * - Biology:        500 questions (22 syllabus topic clusters across Part 1 Biological Organisation,
- *                                  Part 2 Vertebrates, Part 3 Invertebrates, and Part 4 Animal Nutrition)
+ * - Use of English: 400 questions (18 balanced clusters across Set 1 Q1–100, Set 2 Q101–200,
+ *                                  Set 3 Q201–300 Verbs, and Set 4 Q301–400 Word Classes:
+ *                                  Comprehension & Summary, Lexis/Synonyms/Antonyms/Spelling,
+ *                                  Grammar/Concord/Sentence Structure, Idioms & Figurative Language,
+ *                                  Oral Forms, 8 Verbs clusters, plus 5 Word Classes clusters)
+ * - Biology:        600 questions (27 syllabus topic clusters across Part 1 Biological Organisation,
+ *                                  Part 2 Vertebrates, Part 3 Invertebrates, Part 4 Animal Nutrition,
+ *                                  and Part 5 Animal Nutrition Advanced & Food Tests)
  * - Physics:        300 questions (18 syllabus topic clusters across Set 1 Q1–100, Set 2 Q101–200,
  *                                  and Set 3 Q201–300 Gas Laws)
  * - Chemistry:      300 questions (18 syllabus topic clusters across Set 1 Q1–100, Set 2 Q101–200,
  *                                  and Set 3 Q201–300 Electrolysis)
- * - Mathematics:    500 questions (17 syllabus topic clusters across Set 1 Q1–100, Set 2 Q101–200,
- *                                  Set 3 Q201–300 Calculus, and Set 4 Q301–500 MTH 010.1 Fractions/Approximations & Measurement)
+ * - Mathematics:    600 questions (22 syllabus topic clusters across Set 1 Q1–100, Set 2 Q101–200,
+ *                                  Set 3 Q201–300 Calculus, Set 4 Q301–500 MTH 010.1, and
+ *                                  Set 5 Q501–600 Fractions and Approximations)
  *
  * Balanced Topic Distribution & Unseen Exhaustion During Tests:
  * - 100-Question Exam (45 mins): 20 questions from each of the 5 subjects (100 total)
@@ -176,6 +179,25 @@ export function getEffectiveTopicCluster(
     }
     return 'Grammar, Concord & Sentence Structure';
   }
+  if (subjectLabel === 'Use of English' && item.topicCluster === 'Word Classes') {
+    const topicPrefix = (item.topic || '').split('·')[0].trim().toLowerCase();
+    if (topicPrefix.includes('overview')) {
+      return 'Word Classes: Open & Closed Classes Overview';
+    }
+    if (topicPrefix.includes('grammatical functions')) {
+      return 'Word Classes: Nouns & Grammatical Functions';
+    }
+    if (topicPrefix.includes('types of nouns')) {
+      return 'Word Classes: Proper, Common, Concrete, Abstract & Collective';
+    }
+    if (topicPrefix.includes('countable')) {
+      return 'Word Classes: Countable & Uncountable Nouns';
+    }
+    if (topicPrefix.includes('advanced')) {
+      return 'Word Classes: Advanced Grammatical Analysis';
+    }
+    return 'Word Classes';
+  }
   if (subjectLabel === 'Mathematics' && item.topicCluster === 'Calculus') {
     const topicLower = (item.topic || '').toLowerCase();
     if (
@@ -208,6 +230,25 @@ export function getEffectiveTopicCluster(
       return 'Calculus: Applications of Differentiation';
     }
     return 'Calculus: Limits & Differentiation';
+  }
+  if (subjectLabel === 'Mathematics' && item.topicCluster === 'Fractions and Approximations') {
+    const topicPrefix = (item.topic || '').split('·')[0].trim().toLowerCase();
+    if (topicPrefix.includes('bodmas')) {
+      return 'Fractions and Approximations: Fractions & BODMAS';
+    }
+    if (topicPrefix.includes('decimals')) {
+      return 'Fractions and Approximations: Decimals, Significant Figures & Approximations';
+    }
+    if (topicPrefix.includes('simple interest') || topicPrefix.includes('profit')) {
+      return 'Fractions and Approximations: Simple Interest, Profit & Loss';
+    }
+    if (topicPrefix.includes('ratio') || topicPrefix.includes('proportion')) {
+      return 'Fractions and Approximations: Ratio, Proportion & Rates';
+    }
+    if (topicPrefix.includes('standard form')) {
+      return 'Fractions and Approximations: Standard Form';
+    }
+    return 'Fractions and Approximations';
   }
   return item.topicCluster || 'General';
 }
