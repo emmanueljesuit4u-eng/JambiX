@@ -15,11 +15,9 @@
  * - Commerce & Principles of Accounts (Depreciation methods, bank reconciliation, partnership revaluation, goodwill)
  * - Christian Religious Studies (Biblical history, prophetic reform, Pauline theology, gospel parables)
  * - Geography & Agricultural Science (Soil chemistry, genetics in breeding, climatology, map reading)
- * - Prescribed Novel: The Lekki Headmaster by Kabir Alabi Garba
  */
 
 import type { BankQuestionDefinition } from './jambComprehensiveBank';
-import type { NovelQuestion } from './jambNovelsData';
 
 export interface ToughSubjectQuestion {
   subject: string;
@@ -1197,81 +1195,5 @@ export const TOUGH_AGRIC_QUESTIONS: ToughSubjectQuestion[] = [
     answer: 'A',
     explanation: 'Heterosis or hybrid vigor describes the increased vigor, growth rate, fertility, and disease resistance exhibited by crossbred progeny relative to the average of their inbred parents.',
     bookTitle: 'ESSENTIAL AGRICULTURAL SCIENCE', author: 'O.A. Iwena', difficulty: 'tough'
-  }
-];
-
-// =========================================================================
-// 11. NOVEL — THE LEKKI HEADMASTER TOUGH EXAM QUESTIONS
-// =========================================================================
-export const TOUGH_LEKKI_NOVEL_QUESTIONS: NovelQuestion[] = [
-  {
-    id: 9301,
-    novel: 'The Lekki Headmaster',
-    chapter: 1,
-    question: 'How does Kabir Alabi Garba use the geographic transition between the crowded mainland of Lagos and the upscale residential corridor of Lekki to establish the novel’s central sociological dichotomy?',
-    options: {
-      A: 'By contrasting the raw survivalist energy of the mainland with the gilded, morally precarious affluence of Lekki estates',
-      B: 'By showing that teachers on the mainland earn double the remuneration of Lekki educators',
-      C: 'By illustrating that public transport operates only on the island corridor',
-      D: 'By arguing that academic excellence is impossible in mainland schools'
-    },
-    answer: 'A',
-    explanation: 'The physical journey across the bridge symbolizes a deeper crossing between cultural authenticity and commercialized prestige, setting up Bepo’s moral dilemmas.',
-  },
-  {
-    id: 9302,
-    novel: 'The Lekki Headmaster',
-    chapter: 3,
-    question: 'What psychological conflict tortures Mr. Bepo when he witnesses exam malpractice institutionalized as "special examination centers"?',
-    options: {
-      A: 'The agony of knowing that educational certification has been divorced from genuine competence, endangering the moral soul of the nation',
-      B: 'Regret that he did not invest his own personal savings in purchasing the examination syndicate',
-      C: 'Fear that the examination body would relocate its headquarters to another state',
-      D: 'Frustration that his own students refused to register for the miracle centers'
-    },
-    answer: 'A',
-    explanation: 'Bepo perceives examination fraud not merely as an administrative infraction, but as an existential corruption that destroys youth character and robs the nation of true merit.',
-  },
-  {
-    id: 9303,
-    novel: 'The Lekki Headmaster',
-    chapter: 6,
-    question: 'In Chapter 6, what profound moral truth does Bepo impart to the young teacher Miss Gloria regarding the temptation to compromise professional standards for parental favor?',
-    options: {
-      A: '"A teacher who sells grades sells not just paper, but the future integrity of society"',
-      B: '"Rich parents are always right because their fees fund school infrastructure"',
-      C: '"Examinations are an outdated European convention that should be abandoned"',
-      D: '"Every teacher must prioritize survival over abstract ethical theories"'
-    },
-    answer: 'A',
-    explanation: 'Bepo reminds his faculty that the teaching vocation is a sacred societal trust, warning that trading grades for favors corrodes civilization itself.',
-  },
-  {
-    id: 9304,
-    novel: 'The Lekki Headmaster',
-    chapter: 9,
-    question: 'What literary device is employed when Bepo reflects on the withered almond tree outside the school library just before the proprietor demands his resignation?',
-    options: {
-      A: 'Foreshadowing and symbolic pathetic fallacy reflecting the impending crisis of conscience',
-      B: 'Comic relief to amuse the reader after an intense faculty meeting',
-      C: 'Dramatic hyperbole intended to mock botanical studies',
-      D: 'Anachronistic historical allegory'
-    },
-    answer: 'A',
-    explanation: 'The withered tree mirrors Bepo’s internal distress and foreshadows the drying up of ethical compromise in an environment obsessed with profits.',
-  },
-  {
-    id: 9305,
-    novel: 'The Lekki Headmaster',
-    chapter: 12,
-    question: 'Why did Bepo ultimately reject the opportunity to migrate permanently to the United Kingdom, turning back at the final hour?',
-    options: {
-      A: 'He realized that fleeing the challenges of Nigeria would abandon the generation of young dreamers who desperately need honorable mentors',
-      B: 'His travel visa was cancelled at the departure terminal',
-      C: 'He discovered that British schools do not employ Nigerian headmasters',
-      D: 'He was promised an immediate political appointment in Lagos'
-    },
-    answer: 'A',
-    explanation: 'Bepo’s epiphany at the airport was driven by patriotic conviction and pedagogical devotion: he realized that transforming his homeland requires staying to nurture its youth with courage.',
   }
 ];

@@ -35,14 +35,13 @@ export const JAMB_SYLLABUS_DATA: JambSubjectSyllabus[] = [
     totalTopics: 18,
     recommendedTextbooks: [
       'A-Z OF ENGLISH (Complete Guide to Use of English, Grammatical Structures & Oral Forms) - Dele Ashade',
-      'The Lekki Headmaster (Prescribed Novel) - Kabir Alabi Garba',
       'The Invisible Teacher - Dele Ashade',
       'Round-Up English - Idowu, O. et al.',
       'A-One in English - B.A. Epega',
     ],
     keyExamTips: [
-      '60 questions in total: 10 on Comprehension/Summary, 10 on Prescribed Novel, 25 on Lexis & Structure, 15 on Oral Forms.',
-      'Carefully read the prescribed novel "The Lekki Headmaster" by Kabir Alabi Garba; focus on themes of patriotic service, the Japa syndrome, educational integrity, and leadership.',
+      '60 questions in total covering Comprehension/Summary, Lexis & Structure, Oral Forms, and Prescribed Literary Text.',
+      'Review plot chronology, key characters, central themes, and narrative techniques in your prescribed JAMB UTME literary text.',
       'Pay close attention to vowel contrasts (short vs long vowels, monophthongs vs diphthongs) and primary stress.',
     ],
     modules: [
@@ -79,17 +78,17 @@ export const JAMB_SYLLABUS_DATA: JambSubjectSyllabus[] = [
         ],
       },
       {
-        title: 'Section C: Prescribed Literary Text (The Lekki Headmaster)',
+        title: 'Section C: Prescribed Literary Text',
         topics: [
-          'Plot Overview, Setting, and Background of Stardom Schools, Lekki, Lagos',
-          'Character Analysis: Mr. Bepo Adewale, Mrs. Ibidun Gloss, Chief Didi Ogba, Jide, Mrs. Ogunwale',
-          'Major Themes: "Japa" brain-drain syndrome vs patriotic service, educational integrity, parental pressure',
-          'Narrative Techniques: Flashback, internal monologue, symbolic chapter titles (Dusk, Dawn)',
-          'Key Episodes: Podium breakdown, Science Olympiad triumph, UK fellowship & Airport U-turn climax',
+          'Plot Overview, Setting, and Social Background of the Prescribed Novel',
+          'Character Analysis: Protagonist, Antagonists, and Supporting Figures',
+          'Major Themes: Moral Integrity, Societal Conflicts, Leadership, and Cultural Identity',
+          'Narrative Techniques: Flashback, Foreshadowing, Irony, Symbolism, and Interior Monologue',
+          'Key Episodes, Turning Points, and Memorable Dialogues',
         ],
         objectives: [
-          'Identify key dialogues, speaker intents, and plot chronology in The Lekki Headmaster.',
-          'Examine moral dilemmas, leadership integrity, and themes illustrated in the novel.',
+          'Identify key dialogues, speaker intents, and plot chronology in the prescribed novel.',
+          'Examine moral dilemmas, character motivations, and central themes illustrated in the text.',
         ],
       },
       {

@@ -73,19 +73,11 @@ interface CbtTestModalProps {
   studentEmail?: string;
 }
 
-export const isLekkiNovelCheck = (title?: string, type?: string, subject?: string) => {
+export const isPrescribedNovelCheck = (title?: string, type?: string, subject?: string) => {
   const t = (title || '').toLowerCase();
   const s = (subject || '').toLowerCase();
   const tp = (type || '').toLowerCase();
-  return (
-    tp === 'novel' ||
-    t.includes('novel') ||
-    t.includes('lekki') ||
-    t.includes('headmaster') ||
-    s.includes('lekki') ||
-    s.includes('headmaster') ||
-    s.includes('novel')
-  );
+  return tp === 'novel' || t.includes('novel') || s.includes('novel');
 };
 
 export const isBasicBiologyCheck = (title?: string, type?: string, subject?: string) => {
@@ -128,24 +120,24 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
   const { effectiveOnline } = useNetwork();
   const isInitialBasic = isBasicBiologyCheck(testTitle, testType, initialSubject);
   const initialBasicMode = getBasicBiologyFormat(testTitle, testType);
-  const isInitialLekki = !isInitialBasic && isLekkiNovelCheck(testTitle, testType, initialSubject);
+  const isInitialNovel = !isInitialBasic && isPrescribedNovelCheck(testTitle, testType, initialSubject);
 
   // Test Configuration State
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>(
     isInitialBasic
       ? [...BASIC_SUBJECT_ORDER]
-      : isInitialLekki
-      ? ['The Lekki Headmaster']
+      : isInitialNovel
+      ? [initialSubject || 'Prescribed Novel']
       : ['Use of English', 'Mathematics', 'Physics', 'Chemistry']
   );
   const [selectedYear, setSelectedYear] = useState<number | 'random'>(
     initialYear || 2026
   );
   const [examMode, setExamMode] = useState<'full' | 'single' | 'sprint' | 'novel' | 'basic_100' | 'basic_50'>(
-    isInitialBasic ? initialBasicMode : isInitialLekki ? 'novel' : 'full'
+    isInitialBasic ? initialBasicMode : isInitialNovel ? 'novel' : 'full'
   );
   const [duration, setDuration] = useState<number>(
-    isInitialBasic ? (initialBasicMode === 'basic_50' ? 25 : 45) : isInitialLekki ? 20 : 120
+    isInitialBasic ? (initialBasicMode === 'basic_50' ? 25 : 45) : isInitialNovel ? 20 : 120
   );
   const [isSubjectSelectionMenuOpen, setIsSubjectSelectionMenuOpen] = useState<boolean>(false);
 
@@ -155,7 +147,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>({});
   const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(
-    (isInitialBasic ? (initialBasicMode === 'basic_50' ? 25 : 45) : isInitialLekki ? 20 : 120) * 60
+    (isInitialBasic ? (initialBasicMode === 'basic_50' ? 25 : 45) : isInitialNovel ? 20 : 120) * 60
   );
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [showBasicExitConfirm, setShowBasicExitConfirm] = useState(false);
@@ -191,7 +183,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     const titleLower = (testTitle || '').toLowerCase();
     const typeLower = (testType || '').toLowerCase();
     const isBasicBio = isBasicBiologyCheck(testTitle, testType, initialSubject);
-    const isLekkiNovel = !isBasicBio && isLekkiNovelCheck(testTitle, testType, initialSubject);
+    const isNovelMode = !isBasicBio && isPrescribedNovelCheck(testTitle, testType, initialSubject);
     const isCustomPdf = !isBasicBio && (typeLower === 'custom_pdf' || titleLower.includes('pdf') || titleLower.includes('extracted'));
 
     if (isBasicBio) {
@@ -212,8 +204,8 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
       setExamMode('single');
       setDuration(Math.max(15, Math.round(count * 1.2)));
       setTimeLeftSeconds(Math.max(15, Math.round(count * 1.2)) * 60);
-    } else if (isLekkiNovel) {
-      setSelectedSubjects(['The Lekki Headmaster']);
+    } else if (isNovelMode) {
+      setSelectedSubjects([initialSubject || 'Prescribed Novel']);
       setExamMode('novel');
       setDuration(20);
       setTimeLeftSeconds(20 * 60);
@@ -310,30 +302,30 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
         : examMode === 'basic_100'
         ? 'basic_100'
         : getBasicBiologyFormat(testTitle, testType);
-    const isLekkiNovel = !isBasicBio && (isLekkiNovelCheck(testTitle, testType, initialSubject) || examMode === 'novel');
+    const isNovelMode = !isBasicBio && (isPrescribedNovelCheck(testTitle, testType, initialSubject) || examMode === 'novel');
 
     const effectiveSubjects = isBasicBio
       ? [...BASIC_SUBJECT_ORDER]
-      : isLekkiNovel
-      ? ['The Lekki Headmaster']
+      : isNovelMode
+      ? [initialSubject || 'Prescribed Novel']
       : selectedSubjects;
-    const effectiveMode = isBasicBio ? basicMode : isLekkiNovel ? 'novel' : examMode;
+    const effectiveMode = isBasicBio ? basicMode : isNovelMode ? 'novel' : examMode;
     const effectiveCount = isBasicBio
       ? basicMode === 'basic_50'
         ? 50
         : 100
-      : isLekkiNovel
+      : isNovelMode
       ? 30
       : examMode === 'sprint'
       ? 20
       : undefined;
     // During a full CBT test, ensure the system reads exactly 120 minutes and nothing more
-    const isFullCbtExam = !isBasicBio && !isLekkiNovel && (effectiveMode === 'full' || effectiveSubjects.length >= 4);
+    const isFullCbtExam = !isBasicBio && !isNovelMode && (effectiveMode === 'full' || effectiveSubjects.length >= 4);
     const effectiveDurationMinutes = isBasicBio
       ? basicMode === 'basic_50'
         ? 25
         : 45
-      : isLekkiNovel
+      : isNovelMode
       ? 20
       : isFullCbtExam
       ? 120
@@ -344,11 +336,11 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     // Generate questions according to user requirements:
     // Full CBT test brings out 60 questions from English and 40 from the 3 other subjects;
     // UNIPORT Basic brings out 100 Qs (45 mins) or 50 Qs (25 mins) via round-robin across all topic clusters;
-    // Lekki Headmaster test brings out strictly 30 questions on The Lekki Headmaster for 20 minutes;
+    // Prescribed Novel test brings out up to 30 questions for 20 minutes when novel questions are available;
     // Progressive toughness increases with every completed 2-hour test without repeating questions.
     const titleLower = (testTitle || '').toLowerCase();
     const typeLower = (testType || '').toLowerCase();
-    const isCustomPdf = !isBasicBio && !isLekkiNovel && (typeLower === 'custom_pdf' || titleLower.includes('pdf') || titleLower.includes('extracted'));
+    const isCustomPdf = !isBasicBio && !isNovelMode && (typeLower === 'custom_pdf' || titleLower.includes('pdf') || titleLower.includes('extracted'));
     let finalQuestions: VerifiedQuestion[] = [];
 
     if (isCustomPdf) {
@@ -398,28 +390,21 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
             excludeSignatures: getSeenQuestionSignatures(),
           });
 
-      // Enforce that every question has subject: 'The Lekki Headmaster' and no normal English
-      const processedQuestions = isLekkiNovel
-        ? questions.slice(0, 30).map((q, idx) => ({
-            ...q,
-            subject: 'The Lekki Headmaster',
-            questionNumber: idx + 1,
-            topic: q.topic && q.topic.includes('Headmaster') ? q.topic : `Chapter ${((idx % 12) + 1)}: "The Lekki Headmaster"`,
-            bookTitle: 'The Lekki Headmaster',
-            author: 'Kabir Alabi Garba',
-          }))
-        : questions;
+      finalQuestions = questions;
+    }
 
-      finalQuestions = processedQuestions;
+    if (finalQuestions.length === 0) {
+      onClose();
+      return;
     }
 
     // Final validation: during a full CBT test, ensure the system reads exactly 120 minutes and nothing more
-    const isFullTwoHourTest = (effectiveMode === 'full' || finalQuestions.length === 180) && !isLekkiNovel && !isBasicBio;
+    const isFullTwoHourTest = (effectiveMode === 'full' || finalQuestions.length === 180) && !isNovelMode && !isBasicBio;
     const finalAllocatedMinutes = isBasicBio
       ? basicMode === 'basic_50'
         ? 25
         : 45
-      : isLekkiNovel
+      : isNovelMode
       ? 20
       : isFullTwoHourTest
       ? 120
@@ -546,15 +531,11 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     : currentQuestionIndex + 1;
   const currentSubjectTotal = currentPartition?.count || activeQuestions.length;
 
-  // Determine if active session is strictly The Lekki Headmaster Novel CBT
-  const isCurrentLekkiTest = useMemo(() => {
+  // Determine if active session is a Prescribed Novel CBT test
+  const isCurrentNovelTest = useMemo(() => {
     if (examMode === 'full' || examMode === 'basic_100' || examMode === 'basic_50') return false;
-    return (
-      isLekkiNovelCheck(testTitle, testType, initialSubject) ||
-      examMode === 'novel' ||
-      (activeQuestions.length === 30 && activeQuestions.every((q) => q.subject === 'The Lekki Headmaster'))
-    );
-  }, [testTitle, testType, initialSubject, examMode, activeQuestions]);
+    return isPrescribedNovelCheck(testTitle, testType, initialSubject) || examMode === 'novel';
+  }, [testTitle, testType, initialSubject, examMode]);
 
   // Determine if active session is strictly UNIPORT Basic CBT
   const isCurrentBasicTest = useMemo(() => {
@@ -960,8 +941,8 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       onChange={(e) => setReviewSubjectFilter(e.target.value)}
                       className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium cursor-pointer"
                     >
-                      {isCurrentLekkiTest ? (
-                        <option value="All">The Lekki Headmaster ({activeQuestions.length} Questions)</option>
+                      {isCurrentNovelTest ? (
+                        <option value="All">{initialSubject || 'Prescribed Novel'} ({activeQuestions.length} Questions)</option>
                       ) : (
                         <>
                           <option value="All">All Subjects ({activeQuestions.length})</option>
@@ -1001,7 +982,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       const isUnattempted = !studentAns;
                       const isCustomPdfReview =
                         !isCurrentBasicTest &&
-                        !isCurrentLekkiTest &&
+                        !isCurrentNovelTest &&
                         ((testType || '').toLowerCase() === 'custom_pdf' ||
                           (testTitle || '').toLowerCase().includes('pdf') ||
                           (testTitle || '').toLowerCase().includes('extracted'));
@@ -1243,7 +1224,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   </button>
                 </div>
               ) : examMode === 'novel' ? (
-                /* DEDICATED THE LEKKI HEADMASTER CBT EXAM PANEL */
+                /* DEDICATED PRESCRIBED NOVEL CBT EXAM PANEL */
                 <div className="space-y-4">
                   <div className="p-5 rounded-2xl bg-gradient-to-r from-emerald-950 via-teal-950 to-slate-900 border-2 border-emerald-500/50 text-white shadow-lg space-y-3 relative overflow-hidden">
                     <div className="absolute top-0 right-0 -mr-12 -mt-12 w-48 h-48 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -1253,17 +1234,14 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         <BookOpen className="w-3.5 h-3.5" />
                         <span>Official UTME Prescribed Novel</span>
                       </div>
-                      <span className="px-2.5 py-1 bg-amber-400 text-slate-950 font-black rounded-lg text-xs shadow-xs">
-                        Author: Kabir Alabi Garba
-                      </span>
                     </div>
 
                     <div className="relative z-10">
                       <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                        The Lekki Headmaster CBT Examination
+                        {initialSubject || 'Prescribed Novel'} CBT Examination
                       </h3>
                       <p className="text-xs sm:text-sm text-emerald-100/90 mt-1 leading-relaxed">
-                        This test is strictly and exclusively on <strong>&ldquo;The Lekki Headmaster&rdquo;</strong> by Kabir Alabi Garba. It does not contain questions from any other novel or non-novel subject. Every single question comprehensively examines the narrative, all 12 chapters, key characters (Bepo, Mrs. Ibidun Gloss, Chief Didi Ogba, Jide), central themes (Japa syndrome, educational integrity, parental pressure), and official UTME question formats.
+                        Practice chapter-by-chapter plot questions, character motivations, key dialogues, and literary themes from the prescribed JAMB UTME novel.
                       </p>
                     </div>
 
@@ -1271,7 +1249,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       <div className="bg-white/5 p-3 rounded-xl border border-white/10">
                         <span className="text-[10px] text-emerald-300 uppercase font-bold block">Examination Scope</span>
                         <span className="text-base sm:text-lg font-black text-white">30 Questions</span>
-                        <span className="text-[10px] text-emerald-200/70 block">100% Lekki Headmaster</span>
+                        <span className="text-[10px] text-emerald-200/70 block">Prescribed Novel</span>
                       </div>
                       <div className="bg-white/5 p-3 rounded-xl border border-white/10">
                         <span className="text-[10px] text-emerald-300 uppercase font-bold block">Official CBT Timer</span>
@@ -1279,17 +1257,17 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         <span className="text-[10px] text-emerald-200/70 block">Official 20-min timed drill</span>
                       </div>
                       <div className="bg-white/5 p-3 rounded-xl border border-white/10 col-span-2 sm:col-span-1">
-                        <span className="text-[10px] text-emerald-300 uppercase font-bold block">Chapters Tested</span>
-                        <span className="text-base sm:text-lg font-black text-emerald-400">Chapters 1 – 12</span>
+                        <span className="text-[10px] text-emerald-300 uppercase font-bold block">Coverage</span>
+                        <span className="text-base sm:text-lg font-black text-emerald-400">All Chapters</span>
                         <span className="text-[10px] text-emerald-200/70 block">Full Novel Mastery</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Subject Selection Dropdown strictly showing The Lekki Headmaster */}
+                  {/* Subject Selection Dropdown */}
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                     <div className="flex items-center justify-between">
-                      <label htmlFor="lekki-modal-subject-select" className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer">
+                      <label htmlFor="novel-modal-subject-select" className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer">
                         <BookOpen className="w-4 h-4 text-emerald-600" />
                         <span>Prescribed Subject (Official CBT Novel):</span>
                       </label>
@@ -1298,25 +1276,22 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       </span>
                     </div>
                     <select
-                      id="lekki-modal-subject-select"
-                      value="The Lekki Headmaster"
+                      id="novel-modal-subject-select"
+                      value={initialSubject || 'Prescribed Novel'}
                       disabled
                       className="w-full p-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold text-xs shadow-2xs cursor-not-allowed"
                     >
-                      <option value="The Lekki Headmaster">
-                        The Lekki Headmaster (Kabir Alabi Garba · 30 UTME Novel Questions)
+                      <option value={initialSubject || 'Prescribed Novel'}>
+                        {initialSubject || 'Prescribed Novel'} (30 UTME Novel Questions)
                       </option>
                     </select>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      This CBT drill is locked strictly to <strong>The Lekki Headmaster</strong>. General English questions (antonyms, idioms, comprehension passages) are completely excluded.
-                    </p>
                   </div>
 
                   {/* Zero repetition guarantee banner */}
                   <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2.5">
                     <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                     <p className="leading-relaxed">
-                      <strong>Zero-Repeat CBT Guarantee:</strong> Questions are randomized across all 12 chapters. Questions you have answered in earlier practice runs are automatically excluded, ensuring you experience fresh, diverse questions every time you practice.
+                      <strong>Zero-Repeat CBT Guarantee:</strong> Questions are randomized across chapters. Questions you have answered in earlier practice runs are automatically excluded, ensuring fresh practice every time.
                     </p>
                   </div>
                 </div>
@@ -1559,16 +1534,16 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       subjectPartitions.length >= 5 ? 'sm:grid-cols-3 lg:grid-cols-5' : 'sm:grid-cols-4'
                     } gap-2`}
                   >
-                    {isCurrentLekkiTest ? (
+                    {isCurrentNovelTest ? (
                       <div className="col-span-2 sm:col-span-4 p-3 rounded-xl bg-emerald-600 text-white shadow-sm flex items-center justify-between">
                         <div>
                           <span className="text-[10px] font-black uppercase tracking-wider text-emerald-100 block">
                             Prescribed Literature Novel Exam
                           </span>
-                          <h4 className="text-xs sm:text-sm font-black">The Lekki Headmaster</h4>
+                          <h4 className="text-xs sm:text-sm font-black">{initialSubject || 'Prescribed Novel'}</h4>
                         </div>
                         <span className="text-xs font-black bg-white/20 px-2.5 py-1 rounded-lg">
-                          30 Questions · 20 Mins
+                          {activeQuestions.length} Questions · 20 Mins
                         </span>
                       </div>
                     ) : (
@@ -1630,7 +1605,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         id="cbt-active-subject-select"
                         value={activeQuestions[currentQuestionIndex]?.subject || 'Use of English'}
                         onChange={(e) => {
-                          if (isCurrentLekkiTest) return;
+                          if (isCurrentNovelTest) return;
                           const targetSub = e.target.value;
                           const part = subjectPartitions.find((p) => p.subject === targetSub);
                           if (part) {
@@ -1639,9 +1614,9 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                         }}
                         className="w-full sm:max-w-xs px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold text-xs cursor-pointer shadow-2xs focus:ring-2 focus:ring-rose-500/30"
                       >
-                        {isCurrentLekkiTest ? (
-                          <option value="The Lekki Headmaster">
-                            The Lekki Headmaster ({activeQuestions.filter((_, idx) => selectedAnswers[idx]).length}/{activeQuestions.length} Answered)
+                        {isCurrentNovelTest ? (
+                          <option value={initialSubject || 'Prescribed Novel'}>
+                            {initialSubject || 'Prescribed Novel'} ({activeQuestions.filter((_, idx) => selectedAnswers[idx]).length}/{activeQuestions.length} Answered)
                           </option>
                         ) : (
                           subjectPartitions.map((part) => (
@@ -1656,7 +1631,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                     <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">
                       <span className="text-[11px] text-slate-500 dark:text-slate-400">Subject Progress:</span>
                       <span className="font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-md border border-emerald-200 dark:border-emerald-900/60 text-xs">
-                        {isCurrentLekkiTest
+                        {isCurrentNovelTest
                           ? `${activeQuestions.filter((_, idx) => selectedAnswers[idx]).length} of ${activeQuestions.length} Answered`
                           : `${currentPartition?.answeredCount || 0} of ${currentPartition?.count || 0} Answered (${activeQuestions[currentQuestionIndex]?.subject || ''})`}
                       </span>
@@ -1873,7 +1848,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   : examMode === 'basic_50'
                   ? 'START UNIPORT BASIC CBT EXAM (50 Qs · 25 MINS)'
                   : examMode === 'novel'
-                  ? 'START LEKKI HEADMASTER CBT EXAM (30 Qs)'
+                  ? 'START PRESCRIBED NOVEL CBT EXAM (30 Qs)'
                   : 'START EXAM NOW'}
               </span>
             </button>

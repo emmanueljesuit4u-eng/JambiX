@@ -4,7 +4,7 @@
  * 
  * JAMB UTME Comprehensive 180-Question CBT Bank
  * Conforms strictly to official Nigerian JAMB UTME regulations:
- * - Use of English: EXACTLY 60 questions (15 from prescribed novels + 45 from general English)
+ * - Use of English: EXACTLY 60 questions (60 from General English, or blended with prescribed novel questions when available)
  * - 3 Other Subjects: EXACTLY 40 questions each (Total 120 questions)
  * - Total Full CBT Mock: EXACTLY 180 questions (Graded strictly over 400 marks)
  */
@@ -26,8 +26,7 @@ export interface BankQuestionDefinition {
 }
 
 // =========================================================================
-// 1. USE OF ENGLISH GENERAL BANK (45 Verified Syllabus Questions)
-// Paired with 15 questions from Prescribed Novels = EXACTLY 60 Questions
+// 1. USE OF ENGLISH GENERAL BANK (Verified Syllabus Questions)
 // Reference: A-Z OF ENGLISH by B.O. Dele Ashade
 // =========================================================================
 export const ENGLISH_GENERAL_BANK: BankQuestionDefinition[] = [
@@ -833,26 +832,25 @@ export const ENGLISH_GENERAL_BANK: BankQuestionDefinition[] = [
   ...TOUGH_ENGLISH_QUESTIONS
 ];
 
-// Helper to pull 15 distinct questions strictly from "The Lekki Headmaster" by Kabir Alabi Garba
-// Filters against previous tests and guarantees zero duplicates in the current session
+// Helper to pull distinct questions from prescribed novels when available.
+// Returns [] if no prescribed novel questions are configured.
 export function getPrescribedNovelQuestions(
   count: number = 15,
   seed: number = 2026,
   excludeTexts?: Set<string>,
   sessionUsedTexts?: Set<string>
 ): VerifiedQuestion[] {
+  if (NOVEL_EXAM_QUESTIONS.length === 0) {
+    return [];
+  }
+
   const localTexts = sessionUsedTexts || new Set<string>();
   const excluded = excludeTexts || new Set<string>();
   const lastRunNovel = getLastRunSubjectSignatures('english_novel');
 
-  // Strictly filter for "The Lekki Headmaster" by Kabir Alabi Garba (exclude all other novels)
-  const lekkiQuestions = NOVEL_EXAM_QUESTIONS.filter(
-    (q) => q.novel === 'The Lekki Headmaster'
-  );
-
   // Group by novel chapter for balanced chapter round-robin
-  const byChapter: Record<number, typeof lekkiQuestions> = {};
-  for (const nq of lekkiQuestions) {
+  const byChapter: Record<number, typeof NOVEL_EXAM_QUESTIONS> = {};
+  for (const nq of NOVEL_EXAM_QUESTIONS) {
     const ch = nq.chapter || 1;
     if (!byChapter[ch]) byChapter[ch] = [];
     byChapter[ch].push(nq);
@@ -871,29 +869,29 @@ export function getPrescribedNovelQuestions(
   const chapterKeys = shuffleList(Object.keys(byChapter).map(Number));
 
   const picked: VerifiedQuestion[] = [];
-  const authorName = 'Kabir Alabi Garba';
 
-  const pushNovelQuestion = (nq: typeof lekkiQuestions[0]) => {
+  const pushNovelQuestion = (nq: typeof NOVEL_EXAM_QUESTIONS[0]) => {
     const core = nq.question.trim().toLowerCase();
     localTexts.add(core);
     const qNum = picked.length + 1;
+    const novelName = nq.novel || 'Prescribed Novel';
     picked.push({
       id: 950000 + (seed * 10) + qNum,
       year: seed,
       questionNumber: qNum,
       subject: 'Use of English',
-      topic: `Chapter ${nq.chapter}: "The Lekki Headmaster"`,
-      text: `[JAMB UTME Q${qNum} · Prescribed Novel: "The Lekki Headmaster"] ${nq.question}`,
+      topic: `Chapter ${nq.chapter}: "${novelName}"`,
+      text: `[JAMB UTME Q${qNum} · Prescribed Novel: "${novelName}"] ${nq.question}`,
       options: nq.options,
       answer: nq.answer,
-      explanation: `${nq.explanation} (Official Prescribed Novel: "The Lekki Headmaster" by ${authorName}).`,
-      bookTitle: 'The Lekki Headmaster',
-      author: authorName,
-      textbookRef: `"The Lekki Headmaster" by ${authorName}`,
+      explanation: `${nq.explanation} (Prescribed Novel: "${novelName}").`,
+      bookTitle: novelName,
+      author: 'JAMB Prescribed Novel',
+      textbookRef: `"${novelName}"`,
     });
   };
 
-  // Pass 1: Strict unseen chapter round-robin across The Lekki Headmaster
+  // Pass 1: Strict unseen chapter round-robin
   let added = true;
   while (picked.length < count && added) {
     added = false;
@@ -941,64 +939,6 @@ export function getPrescribedNovelQuestions(
         pushNovelQuestion(nextItem);
         added = true;
       }
-    }
-  }
-
-  // Pass 4: Dynamic fallback only if count exceeds total novel bank size (75)
-  let novelGenAttempts = 0;
-  while (picked.length < count && novelGenAttempts < 500) {
-    novelGenAttempts++;
-    const qNum = picked.length + 1;
-    const ch = (novelGenAttempts % 12) + 1;
-    const dynamicNovelDefs = [
-      {
-        q: `In Chapter ${ch} of "The Lekki Headmaster", what underlying pedagogical principle does Mr. Bepo emphasize during session #${novelGenAttempts}?`,
-        ans: 'Academic excellence and character formation must be inseparable from uncompromising personal integrity',
-        w1: 'Examination certificates should be acquired by any expedience necessary',
-        w2: 'Educators must submit to commercial pressures to guarantee corporate profitability',
-        w3: 'Traditional classroom discipline has become completely irrelevant in private schools',
-        exp: 'Bepo repeatedly argues that education without moral fortitude produces polished societal liabilities rather than upright leaders.'
-      },
-      {
-        q: `How does Kabir Alabi Garba portray the administrative tension in Chapter ${ch} of "The Lekki Headmaster" (Scenario #${novelGenAttempts})?`,
-        ans: 'As a clash between the commercialized profit motive of private school proprietors and the moral duty of true education',
-        w1: 'As an ethnic dispute between rival educational publishing companies',
-        w2: 'As a trade union strike over public civil service transportation subsidies',
-        w3: 'As an international diplomatic row involving foreign exchange rates',
-        exp: 'The central ideological conflict in the novel is between commercialized schooling and authentic ethical education.'
-      },
-      {
-        q: `What literary significance attaches to Mr. Bepo’s moral reflections in Chapter ${ch} (Incident #${novelGenAttempts})?`,
-        ans: 'It represents the internal psychological resistance of an honest educator against institutionalized corruption',
-        w1: 'It provides comic relief to distract the reader from pedagogical themes',
-        w2: 'It illustrates botanical theories of tropical horticulture in Lagos State',
-        w3: 'It signifies his desire to retire immediately from the teaching profession',
-        exp: 'Bepo’s interior monologues reveal the conscience of an educator determined to uphold standards despite intense pressure.'
-      }
-    ];
-    const def = dynamicNovelDefs[(seed + novelGenAttempts) % dynamicNovelDefs.length];
-    const core = def.q.trim().toLowerCase();
-    if (!localTexts.has(core)) {
-      localTexts.add(core);
-      picked.push({
-        id: 955000 + (seed * 10) + qNum * 7 + novelGenAttempts,
-        year: seed,
-        questionNumber: qNum,
-        subject: 'Use of English',
-        topic: `Chapter ${ch}: "The Lekki Headmaster"`,
-        text: `[JAMB UTME Q${qNum} · Prescribed Novel: "The Lekki Headmaster"] ${def.q}`,
-        options: {
-          A: def.ans,
-          B: def.w1,
-          C: def.w2,
-          D: def.w3,
-        },
-        answer: 'A',
-        explanation: `${def.exp} (Official Prescribed Novel: "The Lekki Headmaster" by ${authorName}).`,
-        bookTitle: 'The Lekki Headmaster',
-        author: authorName,
-        textbookRef: `"The Lekki Headmaster" by ${authorName}`,
-      });
     }
   }
 
@@ -1426,7 +1366,7 @@ function scatterBankQuestionOptions(
   };
 }
 
-// Combines 15 novel questions and 45 normal English questions to guarantee EXACTLY 60 questions for Use of English
+// Draws 60 Use of English questions from General English (plus prescribed novel questions when available)
 export function getCompleteEnglishSection(
   count: number = 60,
   seed: number = 2026,
@@ -1435,10 +1375,18 @@ export function getCompleteEnglishSection(
   difficultyTier: number = 0
 ): VerifiedQuestion[] {
   const localTexts = sessionUsedTexts || new Set<string>();
-  const novelCount = count >= 60 ? 15 : Math.max(5, Math.round(count * 0.25));
-  const generalCount = count - novelCount;
+  const targetNovelCount =
+    NOVEL_EXAM_QUESTIONS.length > 0
+      ? count >= 60
+        ? 15
+        : Math.max(5, Math.round(count * 0.25))
+      : 0;
 
-  const novelQuestions = getPrescribedNovelQuestions(novelCount, seed, excludeTexts, localTexts);
+  const novelQuestions =
+    targetNovelCount > 0
+      ? getPrescribedNovelQuestions(targetNovelCount, seed, excludeTexts, localTexts)
+      : [];
+  const generalCount = Math.max(0, count - novelQuestions.length);
   const generalQuestions = getGeneralEnglishQuestions(generalCount, seed + 1, excludeTexts, localTexts, difficultyTier);
 
   const combined = [...novelQuestions, ...generalQuestions];

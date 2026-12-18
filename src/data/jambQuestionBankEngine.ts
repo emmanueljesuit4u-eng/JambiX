@@ -12,7 +12,7 @@
  * 1. 100% Even Diversification Across ALL Chapters and Topics in Each Subject.
  * 2. Zero question repeats within the same test session.
  * 3. Zero repetition of questions seen in the candidate's previous tests.
- * 4. Exact question counts: English (60 questions: 15 novel + 45 general) + 3 choice subjects (40 each) = 180 questions.
+ * 4. Exact question counts: English (60 questions) + 3 choice subjects (40 each) = 180 questions.
  */
 
 import type { VerifiedQuestion } from './verifiedTextbooks';
@@ -642,9 +642,7 @@ function getChapterSubjectPool(subjectKey: SubjectKey): ChapterPoolItem[] {
 
 function getBankCoreSignaturesForBucket(bucketKey: string): string[] {
   if (bucketKey === 'english_novel') {
-    return NOVEL_EXAM_QUESTIONS.filter((q) => q.novel === 'The Lekki Headmaster').map((q) =>
-      getQuestionCoreSignature(q.question)
-    );
+    return NOVEL_EXAM_QUESTIONS.map((q) => getQuestionCoreSignature(q.question));
   }
   if (bucketKey === 'english_general') {
     return ENGLISH_GENERAL_BANK.map((q) => getQuestionCoreSignature(q.text));
@@ -715,8 +713,8 @@ export function recordJambSubjectProgress(pickedQuestions: VerifiedQuestion[]): 
 
     let bucketKey: string;
     if (
-      q.subject === 'The Lekki Headmaster' ||
-      (q.subject === 'Use of English' && q.bookTitle === 'The Lekki Headmaster')
+      q.subject === 'Prescribed Novel' ||
+      (q.subject === 'Use of English' && q.topic?.includes('Prescribed Novel:'))
     ) {
       bucketKey = 'english_novel';
     } else if (q.subject === 'Use of English') {

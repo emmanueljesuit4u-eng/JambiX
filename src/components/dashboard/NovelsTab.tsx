@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import {
   JAMB_NOVELS,
+  NOVEL_EXAM_QUESTIONS,
   NovelDetails,
 } from '../../data/jambNovelsData';
 
@@ -26,17 +27,20 @@ interface NovelsTabProps {
   showToast: (msg: string) => void;
 }
 
-export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest }) => {
-  const [selectedNovelId] = useState<string>('the-lekki-headmaster');
+export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest, showToast }) => {
+  const [selectedNovelId] = useState<string>(JAMB_NOVELS[0]?.id || '');
   const [activeSection, setActiveSection] = useState<'summary' | 'characters' | 'chapters' | null>(null);
   const [selectedChapterNum, setSelectedChapterNum] = useState<number>(1);
   const [searchCharacter, setSearchCharacter] = useState<string>('');
   const [showChapters, setShowChapters] = useState<boolean>(false);
 
-  const activeNovel: NovelDetails =
-    JAMB_NOVELS.find((n) => n.id === selectedNovelId) || JAMB_NOVELS[0];
+  const activeNovel: NovelDetails | null =
+    JAMB_NOVELS.find((n) => n.id === selectedNovelId) || JAMB_NOVELS[0] || null;
 
-  const filteredCharacters = activeNovel.characters.filter(
+  const characters = activeNovel?.characters || [];
+  const chapters = activeNovel?.chapters || [];
+
+  const filteredCharacters = characters.filter(
     (c) =>
       c.name.toLowerCase().includes(searchCharacter.toLowerCase()) ||
       c.role.toLowerCase().includes(searchCharacter.toLowerCase()) ||
@@ -44,8 +48,17 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest }) => {
   );
 
   const activeChapter =
-    activeNovel.chapters.find((c) => c.chapterNumber === selectedChapterNum) ||
-    activeNovel.chapters[0];
+    chapters.find((c) => c.chapterNumber === selectedChapterNum) ||
+    chapters[0] ||
+    null;
+
+  const handlePracticeNovelCbt = () => {
+    if (!activeNovel || NOVEL_EXAM_QUESTIONS.length === 0) {
+      showToast('No prescribed novel questions are currently in the question bank.');
+      return;
+    }
+    onLaunchTest(`${activeNovel.title} CBT Examination`, 'novel', activeNovel.title);
+  };
 
   return (
     <div className="space-y-6">
@@ -58,23 +71,24 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest }) => {
               <span>Official JAMB UTME Prescribed Novel</span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
-              Master The Lekki Headmaster &amp; Characters
+              {activeNovel
+                ? `Master ${activeNovel.title} & Characters`
+                : 'Prescribed UTME Novel Study Guide'}
             </h2>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
-              onClick={() =>
-                onLaunchTest(
-                  'The Lekki Headmaster CBT Examination',
-                  'novel',
-                  'The Lekki Headmaster'
-                )
-              }
+              type="button"
+              onClick={handlePracticeNovelCbt}
               className="px-4 py-2.5 bg-white hover:bg-emerald-50 text-emerald-900 font-extrabold text-xs rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-emerald-900" />
-              <span>Practice The Lekki Headmaster CBT</span>
+              <span>
+                {activeNovel
+                  ? `Practice ${activeNovel.title} CBT`
+                  : 'Practice Prescribed Novel CBT'}
+              </span>
             </button>
           </div>
         </div>
@@ -84,8 +98,8 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest }) => {
       <div className="flex flex-col gap-2">
         {[
           { id: 'summary' as const, label: 'Overview', icon: Layers },
-          { id: 'characters' as const, label: `Major Characters (${activeNovel.characters.length})`, icon: Users },
-          { id: 'chapters' as const, label: `Chapter Summaries (${activeNovel.chapters.length})`, icon: BookOpen },
+          { id: 'characters' as const, label: `Major Characters (${characters.length})`, icon: Users },
+          { id: 'chapters' as const, label: `Chapter Summaries (${chapters.length})`, icon: BookOpen },
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeSection === tab.id;
@@ -119,9 +133,15 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest }) => {
           <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
             Synopsis &amp; Core Plot
           </h4>
-          <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal">
-            {activeNovel.overview}
-          </p>
+          {activeNovel ? (
+            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal">
+              {activeNovel.overview}
+            </p>
+          ) : (
+            <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed font-normal">
+              No prescribed novel synopsis is currently loaded. Add a new UTME novel to view its overview, central themes, and setting here.
+            </p>
+          )}
         </div>
       )}
 
@@ -131,7 +151,9 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest }) => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
             <div>
               <h3 className="text-base font-black text-slate-900 dark:text-white">
-                Major Characters &amp; Roles in &ldquo;{activeNovel.title}&rdquo;
+                {activeNovel
+                  ? `Major Characters & Roles in “${activeNovel.title}”`
+                  : 'Major Characters & Roles'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Detailed personality, pivotal actions, and specific JAMB exam significance for each character.
@@ -150,65 +172,73 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest }) => {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredCharacters.map((char) => (
-              <div
-                key={char.name}
-                className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3 flex flex-col justify-between hover:border-emerald-300 dark:hover:border-emerald-700 transition-all"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
+          {filteredCharacters.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredCharacters.map((char) => (
+                <div
+                  key={char.name}
+                  className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3 flex flex-col justify-between hover:border-emerald-300 dark:hover:border-emerald-700 transition-all"
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-base font-black text-slate-900 dark:text-white">
+                          {char.name}
+                        </h4>
+                        <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
+                          {char.role}
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                      {char.description}
+                    </p>
+
                     <div>
-                      <h4 className="text-base font-black text-slate-900 dark:text-white">
-                        {char.name}
-                      </h4>
-                      <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
-                        {char.role}
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                        Pivotal Actions in the Novel:
                       </span>
+                      <ul className="space-y-1">
+                        {char.keyActions.map((act, i) => (
+                          <li key={i} className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
+                            <span className="text-emerald-600 font-bold shrink-0">•</span>
+                            <span>{act}</span>
+                          </li>
+                        ))}
+                      </ul>
                     </div>
                   </div>
 
-                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-                    {char.description}
-                  </p>
-
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                      Pivotal Actions in the Novel:
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 bg-emerald-50/40 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30">
+                    <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide block">
+                      JAMB Exam Tip:
                     </span>
-                    <ul className="space-y-1">
-                      {char.keyActions.map((act, i) => (
-                        <li key={i} className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
-                          <span className="text-emerald-600 font-bold shrink-0">•</span>
-                          <span>{act}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <p className="text-[11px] text-emerald-900 dark:text-emerald-200 leading-snug mt-0.5">
+                      {char.examSignificance}
+                    </p>
                   </div>
                 </div>
-
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 bg-emerald-50/40 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30">
-                  <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide block">
-                    JAMB Exam Tip:
-                  </span>
-                  <p className="text-[11px] text-emerald-900 dark:text-emerald-200 leading-snug mt-0.5">
-                    {char.examSignificance}
-                  </p>
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              {characters.length === 0
+                ? 'No character profiles are currently loaded.'
+                : 'No character matches your search query.'}
+            </div>
+          )}
         </div>
       )}
 
       {/* SECTION 3: Chapter-by-Chapter Summaries */}
       {activeSection === 'chapters' && (
         <div className="space-y-4">
-          {showChapters && (
+          {showChapters && chapters.length > 0 && (
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs space-y-3">
               <div className="flex items-center justify-between">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Chapter Directory ({activeNovel.chapters.length} Chapters)
+                  Chapter Directory ({chapters.length} Chapters)
                 </h4>
                 <button
                   type="button"
@@ -219,7 +249,7 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest }) => {
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {activeNovel.chapters.map((ch) => {
+                {chapters.map((ch) => {
                   const isSelected = selectedChapterNum === ch.chapterNumber;
                   return (
                     <button
@@ -252,106 +282,112 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest }) => {
           )}
 
           {/* Chapter Content Canvas */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-              <div>
-                <span className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
-                  Chapter {activeChapter.chapterNumber} of {activeNovel.chapters.length}
-                </span>
-                <h3 className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                  {activeChapter.title}
-                </h3>
+          {activeChapter ? (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <span className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
+                    Chapter {activeChapter.chapterNumber} of {chapters.length}
+                  </span>
+                  <h3 className="text-xl font-black text-slate-900 dark:text-white mt-1">
+                    {activeChapter.title}
+                  </h3>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowChapters((prev) => !prev)}
+                  aria-expanded={showChapters}
+                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border shrink-0 ${
+                    showChapters
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800'
+                      : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>{showChapters ? 'Hide Chapters' : 'View Chapters'}</span>
+                  {showChapters ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setShowChapters((prev) => !prev)}
-                aria-expanded={showChapters}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 border shrink-0 ${
-                  showChapters
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800'
-                    : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                }`}
-              >
-                <Layers className="w-3.5 h-3.5" />
-                <span>{showChapters ? 'Hide Chapters' : 'View Chapters'}</span>
-                {showChapters ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                Detailed Chapter Summary:
-              </h4>
-              <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal whitespace-pre-line">
-                {activeChapter.summary}
-              </p>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                Key Plot Events to Remember for UTME:
-              </h4>
-              <div className="space-y-2">
-                {activeChapter.keyEvents.map((evt, i) => (
-                  <div
-                    key={i}
-                    className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex items-start gap-2.5 text-xs text-slate-800 dark:text-slate-200"
-                  >
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>{evt}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Vital Quotes from Chapter */}
-            {activeChapter.vitalExamQuotes && activeChapter.vitalExamQuotes.length > 0 && (
               <div>
                 <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                  Key Character Quote &amp; Context:
+                  Detailed Chapter Summary:
                 </h4>
-                <div className="space-y-2.5">
-                  {activeChapter.vitalExamQuotes.map((vq, i) => (
+                <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal whitespace-pre-line">
+                  {activeChapter.summary}
+                </p>
+              </div>
+
+              <div>
+                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                  Key Plot Events to Remember for UTME:
+                </h4>
+                <div className="space-y-2">
+                  {activeChapter.keyEvents.map((evt, i) => (
                     <div
                       key={i}
-                      className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800/50 space-y-1.5"
+                      className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex items-start gap-2.5 text-xs text-slate-800 dark:text-slate-200"
                     >
-                      <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-xs">
-                        <Quote className="w-3.5 h-3.5" />
-                        <span>&ldquo;{vq.quote}&rdquo;</span>
-                      </div>
-                      <div className="text-[11px] text-slate-600 dark:text-slate-400 pl-5">
-                        — Spoken by <strong className="text-slate-900 dark:text-white">{vq.speaker}</strong> ({vq.context})
-                      </div>
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                      <span>{evt}</span>
                     </div>
                   ))}
                 </div>
               </div>
-            )}
 
-            {/* Navigation buttons */}
-            <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-              <button
-                disabled={selectedChapterNum <= 1}
-                onClick={() => setSelectedChapterNum((prev) => Math.max(1, prev - 1))}
-                className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-              >
-                ← Previous Chapter
-              </button>
-              <button
-                disabled={selectedChapterNum >= activeNovel.chapters.length}
-                onClick={() => setSelectedChapterNum((prev) => Math.min(activeNovel.chapters.length, prev + 1))}
-                className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-              >
-                Next Chapter →
-              </button>
+              {/* Vital Quotes from Chapter */}
+              {activeChapter.vitalExamQuotes && activeChapter.vitalExamQuotes.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                    Key Character Quote &amp; Context:
+                  </h4>
+                  <div className="space-y-2.5">
+                    {activeChapter.vitalExamQuotes.map((vq, i) => (
+                      <div
+                        key={i}
+                        className="p-3.5 bg-emerald-50/60 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800/50 space-y-1.5"
+                      >
+                        <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-xs">
+                          <Quote className="w-3.5 h-3.5" />
+                          <span>&ldquo;{vq.quote}&rdquo;</span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400 pl-5">
+                          — Spoken by <strong className="text-slate-900 dark:text-white">{vq.speaker}</strong> ({vq.context})
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Navigation buttons */}
+              <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  disabled={selectedChapterNum <= 1}
+                  onClick={() => setSelectedChapterNum((prev) => Math.max(1, prev - 1))}
+                  className="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  ← Previous Chapter
+                </button>
+                <button
+                  disabled={selectedChapterNum >= chapters.length}
+                  onClick={() => setSelectedChapterNum((prev) => Math.min(chapters.length, prev + 1))}
+                  className="px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  Next Chapter →
+                </button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              No chapter summaries are currently loaded.
+            </div>
+          )}
         </div>
       )}
     </div>

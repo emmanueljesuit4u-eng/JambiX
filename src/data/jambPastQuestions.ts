@@ -12,7 +12,6 @@
  * 5. A-Z OF ENGLISH — B.O. Dele Ashade
  */
 
-import { NOVEL_EXAM_QUESTIONS } from './jambNovelsData';
 import { getCompleteEnglishSection, getPrescribedNovelQuestions } from './jambComprehensiveBank';
 import {
   generateUniqueSubjectQuestions,
@@ -1382,35 +1381,6 @@ export function generateQuestionForYear(
   year: number,
   qIndex: number
 ): VerifiedQuestion {
-  // Exactly like JAMB does in UTME: Questions 11 to 20 (qIndex 10-19) are strictly drawn
-  // from the prescribed compulsory novel ("The Lekki Headmaster" by Kabir Alabi Garba)
-  if (subjectKey === 'english' && qIndex >= 10 && qIndex < 20) {
-    const lekkiQuestions = NOVEL_EXAM_QUESTIONS.filter((q) => q.novel === 'The Lekki Headmaster');
-    const novelIdx = (qIndex - 10 + (year * 3)) % lekkiQuestions.length;
-    const novelQ = lekkiQuestions[novelIdx];
-    const qNum = qIndex + 1;
-    const subCode = 100000;
-    const id = subCode + (year * 100) + qNum;
-
-    const authorName = 'Kabir Alabi Garba';
-
-    const baseQuestion: VerifiedQuestion = {
-      id,
-      year,
-      questionNumber: qNum,
-      subject: 'Use of English',
-      topic: 'Prescribed Novel: "The Lekki Headmaster"',
-      text: `[JAMB UTME ${year} Q${qNum} · Prescribed Novel: "The Lekki Headmaster"] ${novelQ.question}`,
-      options: novelQ.options,
-      answer: novelQ.answer,
-      explanation: `${novelQ.explanation} (Official Prescribed Novel: "The Lekki Headmaster" by ${authorName}).`,
-      bookTitle: 'The Lekki Headmaster',
-      author: authorName,
-      textbookRef: `"The Lekki Headmaster" by ${authorName}`,
-    };
-
-    return scatterQuestionOptions(baseQuestion, year * 100 + qNum);
-  }
 
   // For Mathematics: Pull directly from JAMBIX MATHEMATICS QUESTION BANK (420 verified questions)
   if (subjectKey === 'mathematics' && JAMBIX_MATHEMATICS_ITEMS.length > 0) {
@@ -1946,15 +1916,10 @@ export function assembleUtmeTest(options: AssembleTestOptions = {}): VerifiedQue
       ? options.difficultyTier
       : getCompletedTwoHourTestsCount();
   
-  // Dedicated Novel Test Mode (strictly "The Lekki Headmaster" by Kabir Alabi Garba)
+  // Dedicated Prescribed Novel Test Mode
   if (
     mode === 'novel' ||
-    subjects.some(
-      (s) =>
-        s.toLowerCase().includes('lekki') ||
-        s.toLowerCase().includes('headmaster') ||
-        s.toLowerCase().includes('novel')
-    )
+    subjects.some((s) => s.toLowerCase().includes('novel'))
   ) {
     const novelCount = options.customQuestionCount || 30;
     const chosenYear = typeof year === 'number' ? year : 2026;
@@ -1969,8 +1934,8 @@ export function assembleUtmeTest(options: AssembleTestOptions = {}): VerifiedQue
         id: 950000 + (chosenYear * 10) + qNum,
         year: chosenYear,
         questionNumber: qNum,
-        subject: 'The Lekki Headmaster',
-        text: `[JAMB UTME · "The Lekki Headmaster" Q${qNum}] ${nq.text.replace(/^\[JAMB UTME[^\]]+\]\s*/i, '')}`,
+        subject: nq.bookTitle || 'Prescribed Novel',
+        text: `[JAMB UTME · ${nq.bookTitle || 'Prescribed Novel'} Q${qNum}] ${nq.text.replace(/^\[JAMB UTME[^\]]+\]\s*/i, '')}`,
       };
 
       return scatterQuestionOptions(baseQ, chosenYear * 10 + qNum);
@@ -2018,7 +1983,7 @@ export function assembleUtmeTest(options: AssembleTestOptions = {}): VerifiedQue
     }
   } else {
     // Multi-subject Full CBT Test (180 questions):
-    // EXACTLY 60 questions from English (15 Prescribed Novels + 45 Normal English)
+    // EXACTLY 60 questions from Use of English
     // + EXACTLY 40 questions each from the 3 other selected subjects
     const otherKeys: SubjectKey[] = chosenKeys.filter((k) => k !== 'english');
     // Fill other subjects up to 3 if fewer were provided
@@ -2041,7 +2006,7 @@ export function assembleUtmeTest(options: AssembleTestOptions = {}): VerifiedQue
 
     const selectedFour: SubjectKey[] = ['english', ...otherKeys.slice(0, 3)];
 
-    // 1. English: EXACTLY 60 questions drawn from prescribed novels and normal English
+    // 1. English: EXACTLY 60 questions drawn from General English (plus prescribed novel when available)
     const rawEnglishQuestions = getCompleteEnglishSection(60, baseSeed, excludeSignatures, sessionUsedTexts, effectiveDifficultyTier);
     const finalEnglish = rawEnglishQuestions.slice(0, 60).map((q, qIdx) => ({
       ...q,
