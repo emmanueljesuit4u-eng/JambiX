@@ -40,11 +40,29 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest, showToast })
   const characters = activeNovel?.characters || [];
   const chapters = activeNovel?.chapters || [];
 
-  const filteredCharacters = characters.filter(
-    (c) =>
-      c.name.toLowerCase().includes(searchCharacter.toLowerCase()) ||
-      c.role.toLowerCase().includes(searchCharacter.toLowerCase()) ||
-      c.description.toLowerCase().includes(searchCharacter.toLowerCase())
+  const filteredCharacters = characters.filter((c) => {
+    const q = searchCharacter.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      c.name.toLowerCase().includes(q) ||
+      (c.role || '').toLowerCase().includes(q) ||
+      (c.group || '').toLowerCase().includes(q) ||
+      c.description.toLowerCase().includes(q)
+    );
+  });
+
+  const groupedCharacters = filteredCharacters.reduce<{ group: string; items: typeof filteredCharacters }[]>(
+    (acc, char) => {
+      const groupName = char.group || 'Characters';
+      const existing = acc.find((g) => g.group === groupName);
+      if (existing) {
+        existing.items.push(char);
+      } else {
+        acc.push({ group: groupName, items: [char] });
+      }
+      return acc;
+    },
+    []
   );
 
   const activeChapter =
@@ -184,52 +202,78 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest, showToast })
           </div>
 
           {filteredCharacters.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredCharacters.map((char) => (
-                <div
-                  key={char.name}
-                  className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3 flex flex-col justify-between hover:border-emerald-300 dark:hover:border-emerald-700 transition-all"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h4 className="text-base font-black text-slate-900 dark:text-white">
-                          {char.name}
-                        </h4>
-                        <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
-                          {char.role}
-                        </span>
-                      </div>
-                    </div>
-
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
-                      {char.description}
-                    </p>
-
-                    <div>
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                        Pivotal Actions in the Novel:
-                      </span>
-                      <ul className="space-y-1">
-                        {char.keyActions.map((act, i) => (
-                          <li key={i} className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
-                            <span className="text-emerald-600 font-bold shrink-0">•</span>
-                            <span>{act}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 bg-emerald-50/40 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30">
-                    <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide block">
-                      JAMB Exam Tip:
+            <div className="space-y-6">
+              {groupedCharacters.map(({ group, items }) => (
+                <section key={group} className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 px-1 pb-1.5 border-b border-emerald-200 dark:border-emerald-900/60">
+                    <h4 className="text-sm sm:text-base font-black text-emerald-900 dark:text-emerald-200 tracking-tight">
+                      {group}
+                    </h4>
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-full border border-emerald-200/80 dark:border-emerald-800/60">
+                      {items.length} {items.length === 1 ? 'Character' : 'Characters'}
                     </span>
-                    <p className="text-[11px] text-emerald-900 dark:text-emerald-200 leading-snug mt-0.5">
-                      {char.examSignificance}
-                    </p>
                   </div>
-                </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {items.map((char) => (
+                      <div
+                        key={`${char.number ?? ''}-${char.name}`}
+                        className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-2.5 flex flex-col justify-between hover:border-emerald-300 dark:hover:border-emerald-700 transition-all"
+                      >
+                        <div className="space-y-2">
+                          <div className="flex items-start gap-2.5">
+                            {typeof char.number === 'number' && (
+                              <span className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-xs font-black flex items-center justify-center shrink-0 mt-0.5 border border-emerald-200 dark:border-emerald-800/70">
+                                {char.number}
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <h5 className="text-sm sm:text-base font-black text-slate-900 dark:text-white leading-snug">
+                                {char.name}
+                              </h5>
+                              {char.role && (
+                                <span className="inline-block mt-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
+                                  {char.role}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          <p className="text-xs sm:text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed font-normal">
+                            {char.description}
+                          </p>
+
+                          {char.keyActions && char.keyActions.length > 0 && (
+                            <div>
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                                Pivotal Actions in the Novel:
+                              </span>
+                              <ul className="space-y-1">
+                                {char.keyActions.map((act, i) => (
+                                  <li key={i} className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-2">
+                                    <span className="text-emerald-600 font-bold shrink-0">•</span>
+                                    <span>{act}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+
+                        {char.examSignificance && (
+                          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 bg-emerald-50/40 dark:bg-emerald-950/20 p-2.5 rounded-xl border border-emerald-100 dark:border-emerald-900/30">
+                            <span className="text-[10px] font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide block">
+                              JAMB Exam Tip:
+                            </span>
+                            <p className="text-[11px] text-emerald-900 dark:text-emerald-200 leading-snug mt-0.5">
+                              {char.examSignificance}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
               ))}
             </div>
           ) : (
@@ -237,6 +281,75 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest, showToast })
               {characters.length === 0
                 ? 'No character profiles are currently loaded.'
                 : 'No character matches your search query.'}
+            </div>
+          )}
+
+          {/* Quick Character Relationship Guide */}
+          {!searchCharacter.trim() &&
+            activeNovel?.characterRelationshipGuide &&
+            activeNovel.characterRelationshipGuide.length > 0 && (
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-2xs space-y-3">
+                <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
+                  Quick character relationship guide
+                </h4>
+                <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                  <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                    <thead>
+                      <tr className="bg-emerald-50 dark:bg-emerald-950/60 border-b border-slate-200 dark:border-slate-700">
+                        <th className="py-2.5 px-4 font-bold text-emerald-900 dark:text-emerald-200">
+                          Character
+                        </th>
+                        <th className="py-2.5 px-4 font-bold text-emerald-900 dark:text-emerald-200">
+                          Relationship to Ade
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {activeNovel.characterRelationshipGuide.map((row) => (
+                        <tr
+                          key={row.character}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                        >
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                            {row.character}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                            {row.relationship}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+          {/* Important Observation */}
+          {!searchCharacter.trim() && activeNovel?.characterObservations && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-2xs space-y-3">
+              <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
+                Important observation
+              </h4>
+              <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                {activeNovel.characterObservations.intro}
+              </p>
+              <ul className="space-y-2 pl-1">
+                {activeNovel.characterObservations.themes.map((t) => (
+                  <li
+                    key={t.label}
+                    className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 flex items-start gap-2 leading-relaxed"
+                  >
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold shrink-0">•</span>
+                    <span>
+                      <strong className="text-slate-900 dark:text-white">{t.label}</strong> {t.detail}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs sm:text-[13px] text-slate-600 dark:text-slate-400 italic leading-relaxed">
+                <strong className="not-italic text-slate-800 dark:text-slate-200">Note:</strong>{' '}
+                {activeNovel.characterObservations.note}
+              </p>
             </div>
           )}
         </div>
