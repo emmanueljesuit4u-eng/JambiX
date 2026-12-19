@@ -134,9 +134,20 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest, showToast })
             Synopsis &amp; Core Plot
           </h4>
           {activeNovel ? (
-            <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal">
-              {activeNovel.overview}
-            </p>
+            <div className="space-y-3">
+              {activeNovel.overview.split('\n\n').map((para, idx, arr) => (
+                <p
+                  key={idx}
+                  className={`text-sm text-slate-700 dark:text-slate-300 leading-relaxed ${
+                    idx === arr.length - 1 && para.startsWith('In essence,')
+                      ? 'font-semibold text-slate-900 dark:text-white pt-1'
+                      : 'font-normal'
+                  }`}
+                >
+                  {para}
+                </p>
+              ))}
+            </div>
           ) : (
             <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed font-normal">
               No prescribed novel synopsis is currently loaded. Add a new UTME novel to view its overview, central themes, and setting here.
