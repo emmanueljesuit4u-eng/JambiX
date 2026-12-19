@@ -876,17 +876,17 @@ export function getPrescribedNovelQuestions(
     const qNum = picked.length + 1;
     const novelName = nq.novel || 'Prescribed Novel';
     picked.push({
-      id: 950000 + (seed * 10) + qNum,
+      id: 950000 + nq.id,
       year: seed,
       questionNumber: qNum,
       subject: 'Use of English',
-      topic: `Chapter ${nq.chapter}: "${novelName}"`,
+      topic: `Prescribed Novel: "${novelName}" · Chapter ${nq.chapter}`,
       text: `[JAMB UTME Q${qNum} · Prescribed Novel: "${novelName}"] ${nq.question}`,
       options: nq.options,
       answer: nq.answer,
       explanation: `${nq.explanation} (Prescribed Novel: "${novelName}").`,
       bookTitle: novelName,
-      author: 'JAMB Prescribed Novel',
+      author: 'Samuel Adekoya',
       textbookRef: `"${novelName}"`,
     });
   };
@@ -1377,9 +1377,7 @@ export function getCompleteEnglishSection(
   const localTexts = sessionUsedTexts || new Set<string>();
   const targetNovelCount =
     NOVEL_EXAM_QUESTIONS.length > 0
-      ? count >= 60
-        ? 15
-        : Math.max(5, Math.round(count * 0.25))
+      ? Math.min(10, count, NOVEL_EXAM_QUESTIONS.length)
       : 0;
 
   const novelQuestions =

@@ -1263,37 +1263,6 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                       </div>
                     </div>
                   </div>
-
-                  {/* Subject Selection Dropdown */}
-                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <label htmlFor="novel-modal-subject-select" className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-200 flex items-center gap-1.5 cursor-pointer">
-                        <BookOpen className="w-4 h-4 text-emerald-600" />
-                        <span>Prescribed Subject (Official CBT Novel):</span>
-                      </label>
-                      <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
-                        1 Subject · 30 Questions · 20 Mins
-                      </span>
-                    </div>
-                    <select
-                      id="novel-modal-subject-select"
-                      value={initialSubject || 'Prescribed Novel'}
-                      disabled
-                      className="w-full p-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold text-xs shadow-2xs cursor-not-allowed"
-                    >
-                      <option value={initialSubject || 'Prescribed Novel'}>
-                        {initialSubject || 'Prescribed Novel'} (30 UTME Novel Questions)
-                      </option>
-                    </select>
-                  </div>
-
-                  {/* Zero repetition guarantee banner */}
-                  <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-xs text-emerald-900 dark:text-emerald-200 flex items-start gap-2.5">
-                    <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <p className="leading-relaxed">
-                      <strong>Zero-Repeat CBT Guarantee:</strong> Questions are randomized across chapters. Questions you have answered in earlier practice runs are automatically excluded, ensuring fresh practice every time.
-                    </p>
-                  </div>
                 </div>
               ) : (
                 <>

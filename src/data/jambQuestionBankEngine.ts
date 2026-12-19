@@ -714,7 +714,9 @@ export function recordJambSubjectProgress(pickedQuestions: VerifiedQuestion[]): 
     let bucketKey: string;
     if (
       q.subject === 'Prescribed Novel' ||
-      (q.subject === 'Use of English' && q.topic?.includes('Prescribed Novel:'))
+      q.author === 'Samuel Adekoya' ||
+      q.author === 'JAMB Prescribed Novel' ||
+      (q.topic && q.topic.includes('Prescribed Novel:'))
     ) {
       bucketKey = 'english_novel';
     } else if (q.subject === 'Use of English') {
