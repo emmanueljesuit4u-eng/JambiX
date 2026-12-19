@@ -7,6 +7,7 @@ export interface NovelChapter {
   chapterNumber: number;
   title: string;
   summary: string;
+  mainLesson?: string;
   keyEvents: string[];
   vitalExamQuotes: { quote: string; speaker: string; context: string }[];
 }
@@ -52,6 +53,9 @@ export interface NovelDetails {
     note: string;
   };
   chapters: NovelChapter[];
+  chapterSummaryTable?: { chapter: number; title: string; centralEvent: string }[];
+  majorThemesList?: { title: string; detail: string }[];
+  centralMessage?: string;
 }
 
 export const JAMB_NOVELS: NovelDetails[] = [
@@ -328,7 +332,251 @@ export const JAMB_NOVELS: NovelDetails[] = [
       ],
       note: 'Ara and Agbara belong to an illustrative lesson within the novel, rather than the main storyline. The list also includes supporting and minor characters, not just the central characters.',
     },
-    chapters: [],
+    chapters: [
+      {
+        chapterNumber: 1,
+        title: 'Reality Check',
+        summary: `The story begins with Ade celebrating his excellent WAEC result of eight A's and one B. His father, Mr Mike, takes him and Uncle Deji on a trip to the zoo to celebrate.
+
+Unfortunately, during the journey, Mr Mike suddenly suffers a medical emergency while driving. Uncle Deji takes control of the vehicle and rushes him to the hospital.
+
+While waiting for his father to receive treatment, Ade remembers how he became friends with Jerry. He also recalls a conversation in which Jerry expressed concern about failing a talent competition.
+
+Mr Mike uses the opportunity to teach them important lessons about success, personal potential and preparation. He tells them the story of Ara and Agbara, two men who are given ten days to move ten blocks. Ara moves one block daily, while Agbara delays his work until the last minute and struggles to complete it.
+
+The story teaches that consistent effort is better than waiting until the last minute.`,
+        mainLesson: 'Success requires discipline, preparation and consistent effort.',
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 2,
+        title: 'Fragility',
+        summary: `Ade receives the painful news that his father has died. He struggles to accept the reality of losing the person who has always supported and encouraged him.
+
+He even wonders whether asking his father to take him to the zoo somehow contributed to the tragedy. The medical explanation given for his father's death is asphyxia caused by laryngospasm, which obstructed his airway.
+
+The chapter also explains why Ade wants to become an ophthalmologist. He remembers meeting a talented blind drummer at an event organised by his father's employer. The drummer's blindness, which resulted from an eye condition that was diagnosed too late, inspires Ade to help people with visual problems.
+
+Since his mother had died when he was young, his father's death leaves him without either parent. Arrangements are therefore made for him to live with his paternal uncle, Uncle Deji, and his family.`,
+        mainLesson: 'Life is fragile, and difficult experiences can give someone a stronger purpose.',
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 3,
+        title: 'The Tides',
+        summary: `Ade moves into Uncle Deji's house, where he initially receives a welcome. However, life gradually becomes difficult because of Mrs Deji's attitude towards him.
+
+Ade decides to learn graphic design because he believes the skill will help him earn money while keeping his dream of becoming a doctor alive. He plans to save enough money to purchase a laptop costing ₦50,000.
+
+He works towards this goal and expects to receive money from different sources, including his wages and support from people who believe in him.
+
+However, Mrs Deji takes the money he expects to receive and spends it on foodstuff. This destroys much of his plan to buy the laptop.
+
+Ade is eventually forced to leave graphic design training and begin hawking drinks full-time.
+
+Despite this difficulty, Simi continues to support him. She lends him medical textbooks and introduces him to her school counsellor, Mr Fredrick.`,
+        mainLesson: "Hardship may delay someone's progress, but support, determination and a clear goal can keep the dream alive.",
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 4,
+        title: 'Reasons and Reality',
+        summary: `Ade meets Mr Fredrick, who becomes an important mentor in his life.
+
+Mr Fredrick teaches him how to manage his time despite his busy schedule as a street hawker. He introduces him to SMART goals, which means:
+
+- Specific
+- Measurable
+- Achievable
+- Relevant
+- Time-bound
+
+He encourages Ade to read a little every day rather than waiting until he has enough free time.
+
+Mr Fredrick also tells him a story about a hunter who faces a dangerous wolf. Initially, the hunter concentrates on enduring pain, but later realises that his real purpose should be to help the villagers who are suffering because they cannot farm. The story teaches that personal struggles can prepare someone to help others.
+
+Mr Fredrick supports Ade with books and gives him a Nokia phone with a memory card. This phone later becomes very important.
+
+However, trouble begins when Mrs Deji searches for her missing jewellery and claims to find white powder in Ade's bag. David identifies the substance as cocaine. Ade denies knowing anything about it, but his uncle threatens to report him to the NDLEA.
+
+Mrs Deji eventually orders Ade to leave the house.`,
+        mainLesson: 'Your reasons for pursuing a goal must be stronger than the difficulties you face.',
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 5,
+        title: 'Through the Milestone',
+        summary: `After being sent away, Ade becomes homeless. He wanders around without knowing where to go or how to survive.
+
+He finds himself around the Pathfinder Orphanage and reflects on his situation. The loss of his father and the rejection from his uncle's family have left him with very little hope.
+
+During this difficult period, he encounters Jerry, his former secondary school friend. However, Jerry has changed significantly. He is now involved in armed robbery and tries to convince Ade to join his gang.
+
+Ade refuses because he remembers the values his father taught him. Jerry becomes aggressive and threatens him with a gun.
+
+Ade narrowly escapes the dangerous situation.
+
+Later, he finds shelter outside a hotel. While there, he uses his phone to make a recording. Unknown to him, the recording captures a conversation in which a man named Dominic Otche admits his involvement in a killing.
+
+This recording later becomes important in a murder trial.`,
+        mainLesson: 'Difficult circumstances should not make someone abandon their values or choose crime as a way out.',
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 6,
+        title: 'Gratitude',
+        summary: `Ade spends the night outside the hotel and is eventually discovered by Mr Nagoma Maikasua.
+
+Ade initially assumes that Nagoma is simply the hotel's gateman. Nagoma gives him food and water and listens to his story.
+
+He teaches Ade about gratitude and the importance of appreciating even small acts of kindness.
+
+Nagoma also reveals that he is actually Mrs Bunmi's driver. He explains that he owns a poultry business and a water factory and offers Ade an opportunity to work at the factory.
+
+Ade learns more about Mrs Bunmi, who is currently in detention and facing a murder trial over the death of her business partner, Miss Clara.
+
+Nagoma explains that Mrs Bunmi has been kind and supportive towards him, even encouraging him to build a business that could benefit his children.
+
+After learning about her situation, Ade decides to accompany Nagoma to court.`,
+        mainLesson: 'Gratitude is important, and kindness can come from people we least expect.',
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 7,
+        title: 'The Verdict',
+        summary: `Ade accompanies Nagoma to Mrs Bunmi's murder trial.
+
+During the proceedings, Ade recognises Dominic Otche as the man whose conversation he accidentally recorded outside the hotel.
+
+Dominic is the person accusing Mrs Bunmi of murdering Miss Clara. However, Ade remembers hearing Dominic admit to the crime during the recorded conversation.
+
+Ade decides to speak up and provide the recording as evidence.
+
+The recording exposes Dominic's involvement in the murder and helps reveal that Mrs Bunmi has been wrongly accused.
+
+The evidence changes the direction of the trial, and Mrs Bunmi is declared innocent.
+
+Ade's decision to speak up becomes a major turning point in the story. The same phone Mr Fredrick gave him, which he had used to record the conversation, now helps save an innocent woman.`,
+        mainLesson: 'Courage and honesty can help expose injustice. Remaining silent when one has evidence can allow wrongdoing to continue.',
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 8,
+        title: 'The Written Words',
+        summary: `Following Mrs Bunmi's victory in court, a thanksgiving gathering is organised.
+
+The events surrounding Miss Clara's murder are further discussed. Barrister Jide Bode also speaks about corruption and the importance of justice.
+
+Mrs Bunmi becomes deeply grateful to Ade for helping to clear her name. She decides to adopt him and provide him with the support he needs to rebuild his life.
+
+With her assistance, Ade is able to pursue his dream of studying medicine.
+
+He eventually becomes a qualified ophthalmologist and establishes a hospital where he can help people with visual problems.
+
+The chapter shows how Ade moves from being a homeless young man to becoming a successful medical professional.`,
+        mainLesson: 'One act of courage can change lives, and people who receive kindness should also learn to extend it to others.',
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 9,
+        title: "The Four Letters of 'Love'",
+        summary: `Years later, Ade is now a successful ophthalmologist. He travels with Mrs Bunmi and Mr Nagoma on a visit to a prison.
+
+During the journey, Mrs Bunmi discusses love, marriage and relationships with Ade. She explains that love is not merely a feeling but something that requires commitment, patience and deliberate effort.
+
+Ade also shares some information about his past relationship experiences, allowing Mrs Bunmi to advise him about the influence of early relationships on a person's life.
+
+While they are travelling, Ade notices a young woman hawking cold drinks by the roadside.
+
+He recognises her as Simi, his cousin, who had supported him during his difficult days. He is surprised to find her in such circumstances.
+
+Simi's appearance suggests that Uncle Deji's family may be experiencing serious financial difficulties.
+
+She joins them, and the encounter creates an opportunity for Ade to reconnect with his former family.`,
+        mainLesson: 'Love requires commitment, and success should not make someone forget the people who helped them along the way.',
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 10,
+        title: 'The Cost of Freedom',
+        summary: `Ade, Mrs Bunmi and Nagoma arrive at the prison to meet inmates and offer support.
+
+During the visit, Ade meets different prisoners with different backgrounds, talents and personal struggles.
+
+One of them is Jimmy, who is serving a 15-year sentence for cocaine trafficking. Jimmy is also struggling with drug addiction.
+
+Ade speaks with him and encourages him to replace destructive habits with positive ones. He explains that freedom is not only about leaving prison but also about freeing oneself from harmful habits and decisions.
+
+Ade also meets Tope, Emeka and Bayo, who share their experiences and hopes for life after prison.
+
+The most emotional encounter occurs when Ade meets Jerry again.
+
+Jerry is now in prison and has suffered serious injuries from gun violence. He regrets the choices he made and realises that he wasted his potential by pursuing quick money and criminal activities.
+
+His regret reflects the earlier lessons Mr Mike taught him about preparation, discipline and using one's abilities properly.`,
+        mainLesson: 'Bad decisions have consequences, and true freedom requires a change in character and behaviour.',
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+      {
+        chapterNumber: 11,
+        title: 'Collision',
+        summary: `The final chapter brings Ade back into contact with the family that once rejected him.
+
+Simi explains that her mother, Mrs Deji, has lost her sight following complications from an eye operation.
+
+Despite the way Mrs Deji treated him in the past, Ade agrees to help.
+
+He uses his medical knowledge and professional experience to arrange the necessary treatment. He leads a medical team that works to restore her sight.
+
+After the successful operation, Mrs Deji eventually recognises Ade as the doctor who treated her.
+
+She becomes emotional and apologises for the way she treated him when he was younger.
+
+Ade chooses to forgive her rather than seek revenge.
+
+The novel ends with Ade demonstrating that his success has not made him bitter. Instead, his painful experiences have made him more compassionate and willing to help others.`,
+        mainLesson: "Forgiveness is a sign of strength. A person's past should not prevent them from doing good.",
+        keyEvents: [],
+        vitalExamQuotes: [],
+      },
+    ],
+    chapterSummaryTable: [
+      { chapter: 1, title: 'Reality Check', centralEvent: "Ade's father suffers a medical emergency during their trip to the zoo." },
+      { chapter: 2, title: 'Fragility', centralEvent: "Ade's father dies, and Ade becomes an orphan." },
+      { chapter: 3, title: 'The Tides', centralEvent: "Ade struggles with his uncle's family while learning graphic design." },
+      { chapter: 4, title: 'Reasons and Reality', centralEvent: 'Mr Fredrick mentors Ade, but a false accusation gets him evicted.' },
+      { chapter: 5, title: 'Through the Milestone', centralEvent: "Ade refuses Jerry's criminal offer and accidentally records Dominic." },
+      { chapter: 6, title: 'Gratitude', centralEvent: "Nagoma helps Ade and introduces him to Mrs Bunmi's situation." },
+      { chapter: 7, title: 'The Verdict', centralEvent: "Ade's recording helps prove Mrs Bunmi's innocence." },
+      { chapter: 8, title: 'The Written Words', centralEvent: 'Mrs Bunmi adopts Ade, and he eventually becomes an ophthalmologist.' },
+      { chapter: 9, title: "The Four Letters of 'Love'", centralEvent: 'Ade learns about love and unexpectedly meets Simi again.' },
+      { chapter: 10, title: 'The Cost of Freedom', centralEvent: 'Ade visits prisoners and meets Jimmy and Jerry.' },
+      { chapter: 11, title: 'Collision', centralEvent: "Ade restores Mrs Deji's sight and forgives her." },
+    ],
+    majorThemesList: [
+      { title: 'Discipline:', detail: 'Consistency and preparation are important for success.' },
+      { title: 'Resilience:', detail: "Difficult situations should not destroy one's dreams." },
+      { title: 'Integrity:', detail: 'Never sacrifice your values for quick money.' },
+      { title: 'Mentorship:', detail: 'Good mentors can help people discover and develop their potential.' },
+      { title: 'Gratitude:', detail: 'Appreciate people who help you, regardless of their social position.' },
+      { title: 'Justice:', detail: 'Speak up against wrongdoing when you have the opportunity.' },
+      { title: 'Forgiveness:', detail: 'Do not allow past mistreatment to turn you into a bitter person.' },
+      { title: 'Freedom:', detail: 'A person must be free from destructive habits, not just physical confinement.' },
+      { title: 'Love:', detail: 'Genuine love requires commitment, patience and deliberate effort.' },
+      { title: 'Service:', detail: "Success becomes more meaningful when it is used to improve other people's lives." },
+    ],
+    centralMessage:
+      'Your circumstances may wound you, but they do not have to define your future. With discipline, courage, the right support and determination, you can rise above hardship and use your success to help others.',
   },
 ];
 

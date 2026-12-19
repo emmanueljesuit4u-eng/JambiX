@@ -439,30 +439,66 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest, showToast })
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2.5">
                   Detailed Chapter Summary:
                 </h4>
-                <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal whitespace-pre-line">
-                  {activeChapter.summary}
-                </p>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                  Key Plot Events to Remember for UTME:
-                </h4>
-                <div className="space-y-2">
-                  {activeChapter.keyEvents.map((evt, i) => (
-                    <div
-                      key={i}
-                      className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex items-start gap-2.5 text-xs text-slate-800 dark:text-slate-200"
-                    >
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>{evt}</span>
-                    </div>
-                  ))}
+                <div className="space-y-3">
+                  {activeChapter.summary.split('\n\n').map((block, idx) => {
+                    const lines = block.split('\n').filter((line) => line.trim().length > 0);
+                    const isBulletList = lines.length > 0 && lines.every((line) => line.trim().startsWith('- '));
+                    if (isBulletList) {
+                      return (
+                        <ul
+                          key={idx}
+                          className="space-y-1.5 pl-4 text-sm text-slate-700 dark:text-slate-300"
+                        >
+                          {lines.map((line, lineIdx) => (
+                            <li key={lineIdx} className="flex items-start gap-2 leading-relaxed">
+                              <span className="text-emerald-600 dark:text-emerald-400 font-bold shrink-0">•</span>
+                              <span>{line.trim().slice(2)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      );
+                    }
+                    return (
+                      <p
+                        key={idx}
+                        className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed font-normal"
+                      >
+                        {block}
+                      </p>
+                    );
+                  })}
                 </div>
               </div>
+
+              {activeChapter.mainLesson && (
+                <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl border border-emerald-200 dark:border-emerald-800/50">
+                  <p className="text-xs sm:text-sm text-emerald-900 dark:text-emerald-200 leading-relaxed">
+                    <strong className="font-black">Main lesson:</strong> {activeChapter.mainLesson}
+                  </p>
+                </div>
+              )}
+
+              {activeChapter.keyEvents && activeChapter.keyEvents.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
+                    Key Plot Events to Remember for UTME:
+                  </h4>
+                  <div className="space-y-2">
+                    {activeChapter.keyEvents.map((evt, i) => (
+                      <div
+                        key={i}
+                        className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200 dark:border-slate-700 flex items-start gap-2.5 text-xs text-slate-800 dark:text-slate-200"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                        <span>{evt}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Vital Quotes from Chapter */}
               {activeChapter.vitalExamQuotes && activeChapter.vitalExamQuotes.length > 0 && (
@@ -510,6 +546,94 @@ export const NovelsTab: React.FC<NovelsTabProps> = ({ onLaunchTest, showToast })
           ) : (
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center text-xs text-slate-500 dark:text-slate-400">
               No chapter summaries are currently loaded.
+            </div>
+          )}
+
+          {/* Summary of all 11 chapters at a glance */}
+          {activeNovel?.chapterSummaryTable && activeNovel.chapterSummaryTable.length > 0 && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-2xs space-y-3">
+              <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
+                Summary of all {activeNovel.chapterSummaryTable.length} chapters at a glance
+              </h4>
+              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+                <table className="w-full text-left text-xs sm:text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-emerald-50 dark:bg-emerald-950/60 border-b border-slate-200 dark:border-slate-700">
+                      <th className="py-2.5 px-4 font-bold text-emerald-900 dark:text-emerald-200 whitespace-nowrap">
+                        Chapter
+                      </th>
+                      <th className="py-2.5 px-4 font-bold text-emerald-900 dark:text-emerald-200 whitespace-nowrap">
+                        Title
+                      </th>
+                      <th className="py-2.5 px-4 font-bold text-emerald-900 dark:text-emerald-200">
+                        Central Event
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {activeNovel.chapterSummaryTable.map((row) => {
+                      const isCurrent = selectedChapterNum === row.chapter;
+                      return (
+                        <tr
+                          key={row.chapter}
+                          onClick={() => setSelectedChapterNum(row.chapter)}
+                          className={`cursor-pointer transition-colors ${
+                            isCurrent
+                              ? 'bg-emerald-50/70 dark:bg-emerald-950/30'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                          }`}
+                        >
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                            {row.chapter}
+                          </td>
+                          <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
+                            {row.title}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                            {row.centralEvent}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* Major themes from the entire novel */}
+          {activeNovel?.majorThemesList && activeNovel.majorThemesList.length > 0 && (
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-2xs space-y-3">
+              <h4 className="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
+                Major themes from the entire novel
+              </h4>
+              <ol className="space-y-2">
+                {activeNovel.majorThemesList.map((theme, idx) => (
+                  <li
+                    key={theme.title}
+                    className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 flex items-start gap-2.5 leading-relaxed"
+                  >
+                    <span className="font-bold text-emerald-700 dark:text-emerald-400 shrink-0 w-5 text-right">
+                      {idx + 1}.
+                    </span>
+                    <span>
+                      <strong className="text-slate-900 dark:text-white">{theme.title}</strong> {theme.detail}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+
+          {/* The central message of the novel */}
+          {activeNovel?.centralMessage && (
+            <div className="bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 p-5 shadow-2xs space-y-2">
+              <h4 className="text-sm sm:text-base font-black text-emerald-900 dark:text-emerald-200 tracking-tight">
+                The central message of the novel
+              </h4>
+              <p className="text-xs sm:text-sm text-emerald-950 dark:text-emerald-100 leading-relaxed">
+                {activeNovel.centralMessage}
+              </p>
             </div>
           )}
         </div>
