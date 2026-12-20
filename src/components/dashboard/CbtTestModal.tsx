@@ -61,6 +61,7 @@ import {
   BASIC_SUBJECT_ORDER,
 } from '../../data/basicQuestionBank';
 import { getNewSchoolPhysicsRef } from '../../data/newSchoolPhysicsRefs';
+import { generateTopicDrillQuestions } from '../../data/jambTopicDrills';
 
 interface CbtTestModalProps {
   isOpen: boolean;
@@ -69,6 +70,7 @@ interface CbtTestModalProps {
   testType: string;
   initialSubject?: string;
   initialYear?: number;
+  initialTopic?: string;
   studentName?: string;
   studentEmail?: string;
 }
@@ -98,6 +100,25 @@ export const isBasicBiologyCheck = (title?: string, type?: string, subject?: str
 
 export const isUniportBasicCheck = isBasicBiologyCheck;
 
+export const isTopicDrillCheck = (title?: string, type?: string) => {
+  const t = (title || '').toLowerCase();
+  const tp = (type || '').toLowerCase().trim();
+  return (
+    tp === 'topic_drill_100' ||
+    tp === 'topic_drill_50' ||
+    t.includes('topic drill')
+  );
+};
+
+export const getTopicDrillFormat = (title?: string, type?: string): 'topic_drill_100' | 'topic_drill_50' => {
+  const t = (title || '').toLowerCase();
+  const tp = (type || '').toLowerCase().trim();
+  if (tp === 'topic_drill_50' || t.includes('50 questions') || t.includes('25 mins')) {
+    return 'topic_drill_50';
+  }
+  return 'topic_drill_100';
+};
+
 export const getBasicBiologyFormat = (title?: string, type?: string): 'basic_100' | 'basic_50' => {
   const t = (title || '').toLowerCase();
   const tp = (type || '').toLowerCase().trim();
@@ -114,18 +135,23 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
   testType,
   initialSubject,
   initialYear,
+  initialTopic,
   studentName,
   studentEmail,
 }) => {
   const { effectiveOnline } = useNetwork();
   const isInitialBasic = isBasicBiologyCheck(testTitle, testType, initialSubject);
   const initialBasicMode = getBasicBiologyFormat(testTitle, testType);
-  const isInitialNovel = !isInitialBasic && isPrescribedNovelCheck(testTitle, testType, initialSubject);
+  const isInitialTopicDrill = !isInitialBasic && isTopicDrillCheck(testTitle, testType);
+  const initialTopicDrillMode = getTopicDrillFormat(testTitle, testType);
+  const isInitialNovel = !isInitialBasic && !isInitialTopicDrill && isPrescribedNovelCheck(testTitle, testType, initialSubject);
 
   // Test Configuration State
   const [selectedSubjects, setSelectedSubjects] = useState<string[]>(
     isInitialBasic
       ? [...BASIC_SUBJECT_ORDER]
+      : isInitialTopicDrill
+      ? [initialSubject || 'Use of English']
       : isInitialNovel
       ? [initialSubject || 'Prescribed Novel']
       : ['Use of English', 'Mathematics', 'Physics', 'Chemistry']
@@ -133,11 +159,23 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
   const [selectedYear, setSelectedYear] = useState<number | 'random'>(
     initialYear || 2026
   );
-  const [examMode, setExamMode] = useState<'full' | 'single' | 'sprint' | 'novel' | 'basic_100' | 'basic_50'>(
-    isInitialBasic ? initialBasicMode : isInitialNovel ? 'novel' : 'full'
+  const [examMode, setExamMode] = useState<'full' | 'single' | 'sprint' | 'novel' | 'basic_100' | 'basic_50' | 'topic_drill_100' | 'topic_drill_50'>(
+    isInitialBasic
+      ? initialBasicMode
+      : isInitialTopicDrill
+      ? initialTopicDrillMode
+      : isInitialNovel
+      ? 'novel'
+      : 'full'
   );
   const [duration, setDuration] = useState<number>(
-    isInitialBasic ? (initialBasicMode === 'basic_50' ? 25 : 45) : isInitialNovel ? 20 : 120
+    isInitialBasic
+      ? initialBasicMode === 'basic_50' ? 25 : 45
+      : isInitialTopicDrill
+      ? initialTopicDrillMode === 'topic_drill_50' ? 25 : 45
+      : isInitialNovel
+      ? 20
+      : 120
   );
   const [isSubjectSelectionMenuOpen, setIsSubjectSelectionMenuOpen] = useState<boolean>(false);
 
@@ -147,7 +185,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, string>>({});
   const [timeLeftSeconds, setTimeLeftSeconds] = useState<number>(
-    (isInitialBasic ? (initialBasicMode === 'basic_50' ? 25 : 45) : isInitialNovel ? 20 : 120) * 60
+    (isInitialBasic
+      ? initialBasicMode === 'basic_50' ? 25 : 45
+      : isInitialTopicDrill
+      ? initialTopicDrillMode === 'topic_drill_50' ? 25 : 45
+      : isInitialNovel
+      ? 20
+      : 120) * 60
   );
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [showBasicExitConfirm, setShowBasicExitConfirm] = useState(false);
@@ -183,14 +227,22 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     const titleLower = (testTitle || '').toLowerCase();
     const typeLower = (testType || '').toLowerCase();
     const isBasicBio = isBasicBiologyCheck(testTitle, testType, initialSubject);
-    const isNovelMode = !isBasicBio && isPrescribedNovelCheck(testTitle, testType, initialSubject);
-    const isCustomPdf = !isBasicBio && (typeLower === 'custom_pdf' || titleLower.includes('pdf') || titleLower.includes('extracted'));
+    const isTopicDrill = !isBasicBio && isTopicDrillCheck(testTitle, testType);
+    const isNovelMode = !isBasicBio && !isTopicDrill && isPrescribedNovelCheck(testTitle, testType, initialSubject);
+    const isCustomPdf = !isBasicBio && !isTopicDrill && (typeLower === 'custom_pdf' || titleLower.includes('pdf') || titleLower.includes('extracted'));
 
     if (isBasicBio) {
       const basicFmt = getBasicBiologyFormat(testTitle, testType);
       const mins = basicFmt === 'basic_50' ? 25 : 45;
       setSelectedSubjects([...BASIC_SUBJECT_ORDER]);
       setExamMode(basicFmt);
+      setDuration(mins);
+      setTimeLeftSeconds(mins * 60);
+    } else if (isTopicDrill) {
+      const drillFmt = getTopicDrillFormat(testTitle, testType);
+      const mins = drillFmt === 'topic_drill_50' ? 25 : 45;
+      setSelectedSubjects([initialSubject || 'Use of English']);
+      setExamMode(drillFmt);
       setDuration(mins);
       setTimeLeftSeconds(mins * 60);
     } else if (isCustomPdf) {
@@ -302,16 +354,32 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
         : examMode === 'basic_100'
         ? 'basic_100'
         : getBasicBiologyFormat(testTitle, testType);
-    const isNovelMode = !isBasicBio && (isPrescribedNovelCheck(testTitle, testType, initialSubject) || examMode === 'novel');
+    const isTopicDrill =
+      examMode === 'topic_drill_100' ||
+      examMode === 'topic_drill_50' ||
+      (!isBasicBio && isTopicDrillCheck(testTitle, testType));
+    const topicDrillMode: 'topic_drill_100' | 'topic_drill_50' =
+      examMode === 'topic_drill_50'
+        ? 'topic_drill_50'
+        : examMode === 'topic_drill_100'
+        ? 'topic_drill_100'
+        : getTopicDrillFormat(testTitle, testType);
+    const isNovelMode = !isBasicBio && !isTopicDrill && (isPrescribedNovelCheck(testTitle, testType, initialSubject) || examMode === 'novel');
 
     const effectiveSubjects = isBasicBio
       ? [...BASIC_SUBJECT_ORDER]
+      : isTopicDrill
+      ? [initialSubject || selectedSubjects[0] || 'Use of English']
       : isNovelMode
       ? [initialSubject || 'Prescribed Novel']
       : selectedSubjects;
-    const effectiveMode = isBasicBio ? basicMode : isNovelMode ? 'novel' : examMode;
+    const effectiveMode = isBasicBio ? basicMode : isTopicDrill ? 'single' : isNovelMode ? 'novel' : examMode;
     const effectiveCount = isBasicBio
       ? basicMode === 'basic_50'
+        ? 50
+        : 100
+      : isTopicDrill
+      ? topicDrillMode === 'topic_drill_50'
         ? 50
         : 100
       : isNovelMode
@@ -320,9 +388,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
       ? 20
       : undefined;
     // During a full CBT test, ensure the system reads exactly 120 minutes and nothing more
-    const isFullCbtExam = !isBasicBio && !isNovelMode && (effectiveMode === 'full' || effectiveSubjects.length >= 4);
+    const isFullCbtExam = !isBasicBio && !isTopicDrill && !isNovelMode && (effectiveMode === 'full' || effectiveSubjects.length >= 4);
     const effectiveDurationMinutes = isBasicBio
       ? basicMode === 'basic_50'
+        ? 25
+        : 45
+      : isTopicDrill
+      ? topicDrillMode === 'topic_drill_50'
         ? 25
         : 45
       : isNovelMode
@@ -381,6 +453,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     if (finalQuestions.length === 0) {
       const questions = isBasicBio
         ? generateUniportBasicTest(basicMode, getBasicSeenSignatures())
+        : isTopicDrill
+        ? generateTopicDrillQuestions(
+            effectiveSubjects[0] || 'Use of English',
+            initialTopic,
+            effectiveCount || 100,
+            getSeenQuestionSignatures()
+          )
         : assembleUtmeTest({
             subjects: effectiveSubjects,
             year: selectedYear,
@@ -399,9 +478,13 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     }
 
     // Final validation: during a full CBT test, ensure the system reads exactly 120 minutes and nothing more
-    const isFullTwoHourTest = (effectiveMode === 'full' || finalQuestions.length === 180) && !isNovelMode && !isBasicBio;
+    const isFullTwoHourTest = (effectiveMode === 'full' || finalQuestions.length === 180) && !isNovelMode && !isBasicBio && !isTopicDrill;
     const finalAllocatedMinutes = isBasicBio
       ? basicMode === 'basic_50'
+        ? 25
+        : 45
+      : isTopicDrill
+      ? topicDrillMode === 'topic_drill_50'
         ? 25
         : 45
       : isNovelMode
@@ -531,15 +614,24 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     : currentQuestionIndex + 1;
   const currentSubjectTotal = currentPartition?.count || activeQuestions.length;
 
+  // Determine if active session is a JAMB CBT Topic Drill
+  const isCurrentTopicDrill = useMemo(() => {
+    return (
+      examMode === 'topic_drill_100' ||
+      examMode === 'topic_drill_50' ||
+      isTopicDrillCheck(testTitle, testType)
+    );
+  }, [examMode, testTitle, testType]);
+
   // Determine if active session is a Prescribed Novel CBT test
   const isCurrentNovelTest = useMemo(() => {
-    if (examMode === 'full' || examMode === 'basic_100' || examMode === 'basic_50') return false;
+    if (examMode === 'full' || examMode === 'basic_100' || examMode === 'basic_50' || examMode === 'topic_drill_100' || examMode === 'topic_drill_50') return false;
     return isPrescribedNovelCheck(testTitle, testType, initialSubject) || examMode === 'novel';
   }, [testTitle, testType, initialSubject, examMode]);
 
   // Determine if active session is strictly UNIPORT Basic CBT
   const isCurrentBasicTest = useMemo(() => {
-    if (examMode === 'full' || examMode === 'novel') return false;
+    if (examMode === 'full' || examMode === 'novel' || examMode === 'topic_drill_100' || examMode === 'topic_drill_50') return false;
     return (
       examMode === 'basic_100' ||
       examMode === 'basic_50' ||
@@ -610,12 +702,17 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     const isFullTwoHour =
       (examMode === 'full' || activeQuestions.length === 180) &&
       (duration === 120 || !duration) &&
-      !isCurrentBasicTest;
+      !isCurrentBasicTest &&
+      !isCurrentTopicDrill;
     const computedTestType = isFullTwoHour ? 'full' : (examMode || testType || 'single');
     const computedTitle = isCurrentBasicTest
       ? (examMode === 'basic_50' || activeQuestions.length === 50
           ? 'UNIPORT Basic CBT (50 Questions · 25 Mins)'
           : 'UNIPORT Basic CBT (100 Questions · 45 Mins)')
+      : isCurrentTopicDrill
+      ? (examMode === 'topic_drill_50' || activeQuestions.length === 50
+          ? `JAMB CBT Topic Drills — ${initialSubject || 'Subject'}${initialTopic ? ` · ${initialTopic}` : ''} (50 Questions · 25 Mins)`
+          : `JAMB CBT Topic Drills — ${initialSubject || 'Subject'}${initialTopic ? ` · ${initialTopic}` : ''} (100 Questions · 45 Mins)`)
       : isFullTwoHour
       ? (selectedYear === 'random'
           ? 'Full JAMB UTME CBT (2-Hr Standard Mock - 1978-2026 Mix)'
@@ -755,11 +852,17 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate max-w-[200px] sm:max-w-xs">
-                  {testTitle}
+                  {isCurrentTopicDrill
+                    ? `${initialSubject || 'Subject'} (${examMode === 'topic_drill_50' ? '50 Questions · 25 Mins' : '100 Questions · 45 Mins'})`
+                    : testTitle}
                 </h3>
                 {isCurrentBasicTest ? (
                   <span className="hidden sm:inline-block px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 rounded text-[10px] font-bold">
                     UNIPORT Basic
+                  </span>
+                ) : isCurrentTopicDrill ? (
+                  <span className="inline-block px-1.5 py-0.5 bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 rounded text-[10px] font-bold">
+                    JAMB CBT TOPIC DRILLS
                   </span>
                 ) : selectedYear !== 'random' ? (
                   <span className="hidden sm:inline-block px-1.5 py-0.5 bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 rounded text-[10px] font-bold">
@@ -769,9 +872,15 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
               </div>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
                 {testStarted && !testCompleted
-                  ? 'Exam in progress'
+                  ? isCurrentTopicDrill && initialTopic
+                    ? `Exam in progress · ${initialTopic}`
+                    : 'Exam in progress'
                   : isCurrentBasicTest
                   ? 'UNIPORT Basic CBT Simulator'
+                  : isCurrentTopicDrill
+                  ? initialTopic
+                    ? `Topic: ${initialTopic}`
+                    : 'Topic By Topic Drills Simulator'
                   : 'Official CBT Simulator'}
               </p>
             </div>
@@ -1218,6 +1327,55 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-xs">50 questions, 25 mins</span>
                       <span className="text-[10px] font-black px-1.5 py-0.5 bg-slate-900 dark:bg-slate-700 text-white rounded">
+                        50 Qs · 25 Mins
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              ) : examMode === 'topic_drill_100' || examMode === 'topic_drill_50' ? (
+                /* COMPACT JAMB CBT TOPIC DRILLS FORMAT SWITCHER */
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExamMode('topic_drill_100');
+                      setDuration(45);
+                      setTimeLeftSeconds(45 * 60);
+                    }}
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      examMode === 'topic_drill_100'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-950 dark:text-emerald-200 shadow-2xs'
+                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs">100 questions, 45 mins</span>
+                      <span className={`text-[10px] font-black px-1.5 py-0.5 text-white rounded ${
+                        examMode === 'topic_drill_100' ? 'bg-emerald-600' : 'bg-slate-900 dark:bg-slate-700'
+                      }`}>
+                        100 Qs · 45 Mins
+                      </span>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExamMode('topic_drill_50');
+                      setDuration(25);
+                      setTimeLeftSeconds(25 * 60);
+                    }}
+                    className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      examMode === 'topic_drill_50'
+                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500 text-emerald-950 dark:text-emerald-200 shadow-2xs'
+                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs">50 questions, 25 mins</span>
+                      <span className={`text-[10px] font-black px-1.5 py-0.5 text-white rounded ${
+                        examMode === 'topic_drill_50' ? 'bg-emerald-600' : 'bg-slate-900 dark:bg-slate-700'
+                      }`}>
                         50 Qs · 25 Mins
                       </span>
                     </div>
@@ -1816,6 +1974,10 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                   ? 'START UNIPORT BASIC CBT EXAM (100 Qs · 45 MINS)'
                   : examMode === 'basic_50'
                   ? 'START UNIPORT BASIC CBT EXAM (50 Qs · 25 MINS)'
+                  : examMode === 'topic_drill_100'
+                  ? 'START JAMB CBT TOPIC DRILLS (100 Qs · 45 MINS)'
+                  : examMode === 'topic_drill_50'
+                  ? 'START JAMB CBT TOPIC DRILLS (50 Qs · 25 MINS)'
                   : examMode === 'novel'
                   ? 'START PRESCRIBED NOVEL CBT EXAM (30 Qs)'
                   : 'START EXAM NOW'}

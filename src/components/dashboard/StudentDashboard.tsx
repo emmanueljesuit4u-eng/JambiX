@@ -112,7 +112,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   };
 
   const [isCbtModalOpen, setIsCbtModalOpen] = useState(false);
-  const [activeTest, setActiveTest] = useState<{ title: string; type: string; subject?: string; year?: number }>({ title: '', type: '' });
+  const [activeTest, setActiveTest] = useState<{ title: string; type: string; subject?: string; year?: number; topic?: string }>({ title: '', type: '' });
   const [userTests, setUserTests] = useState<OfflineTestResult[]>([]);
 
   // Basic Tab Form Popup State
@@ -477,8 +477,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
     loadStoredData();
   }, [effectiveOnline]);
 
-  const handleLaunchTest = (title: string, type: string, subject?: string, year?: number) => {
-    setActiveTest({ title, type, subject, year });
+  const handleLaunchTest = (title: string, type: string, subject?: string, year?: number, topic?: string) => {
+    setActiveTest({ title, type, subject, year, topic });
     setIsCbtModalOpen(true);
   };
 
@@ -531,7 +531,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               { id: 'Home', icon: Home, label: 'Home' },
               { id: 'Novels', icon: BookMarked, label: 'Novels' },
               { id: 'Test', icon: Monitor, label: 'Test' },
-              { id: 'Archive', icon: BookOpen, label: '1978-2026' },
+              { id: 'Archive', icon: BookOpen, label: 'Topic By Topic Drills' },
               { id: 'Basic', icon: Layers, label: 'basic' },
             ].map((item) => {
               const Icon = item.icon;
@@ -547,7 +547,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                   }`}
                 >
                   <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
-                  <span className="text-[10px] tracking-tight mt-1">{item.label}</span>
+                  <span className="text-[10px] leading-tight text-center tracking-tight mt-1">{item.label}</span>
                 </button>
               );
             })}
@@ -903,7 +903,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
               </div>
             )}
 
-            {/* View: 1978-2026 Past Questions Archive */}
+            {/* View: Topic By Topic Drills Tab */}
             {activeNav === 'Archive' && (
               <PastQuestionsVaultTab
                 onLaunchTest={handleLaunchTest}
@@ -1678,7 +1678,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           { id: 'Home', icon: Home, label: 'Home' },
           { id: 'Test', icon: Monitor, label: 'CBT' },
           { id: 'Novels', icon: BookMarked, label: 'Novels' },
-          { id: 'Archive', icon: BookOpen, label: '1978-2026' },
+          { id: 'Archive', icon: BookOpen, label: 'Topic By Topic Drills' },
           { id: 'Basic', icon: Layers, label: 'basic' },
         ].map((item) => {
           const Icon = item.icon;
@@ -1701,7 +1701,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
               </div>
               <span
-                className={`text-[10px] tracking-tight mt-0.5 ${
+                className={`text-[9px] sm:text-[10px] leading-tight text-center tracking-tight mt-0.5 ${
                   isActive ? 'font-bold text-rose-600 dark:text-rose-400' : 'font-medium'
                 }`}
               >
@@ -1723,6 +1723,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         testType={activeTest.type}
         initialSubject={activeTest.subject}
         initialYear={activeTest.year}
+        initialTopic={activeTest.topic}
         studentName={user?.name}
         studentEmail={user?.email}
       />

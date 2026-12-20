@@ -1,529 +1,262 @@
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
- * 
- * JAMB UTME Past Questions & Explanations Archive (1978 - 2025)
- * Allows candidates to browse, study, and inspect verified questions, answers,
- * and step-by-step solutions from the 5 standard textbooks:
- * 1. NEW SCHOOL PHYSICS (M.W. Anyakoha, Ph.D.)
- * 2. NEW SCHOOL CHEMISTRY (Osei Yaw Ababio)
- * 3. MODERN BIOLOGY (Sarojini T. Ramalingam, Ph.D.)
- * 4. HIDDEN FACTS IN MATHEMATICS (M.A. Otumudia)
- * 5. A-Z OF ENGLISH (B.O. Dele Ashade)
+ *
+ * Topic By Topic Drills Tab
+ * 2-tab flow:
+ * 1. Subjects tab: student picks any of the 26 accredited UTME subjects.
+ * 2. Topics tab: opens automatically after selecting a subject, showing the full list
+ *    of topics under that subject. Clicking any topic launches the JAMB CBT TOPIC DRILLS
+ *    popup (100 Qs / 45 mins or 50 Qs / 25 mins). Questions are never displayed outside a test.
  */
 
 import React, { useState, useMemo } from 'react';
 import {
   BookOpen,
-  Calendar,
-  Search,
-  CheckCircle2,
   BookMarked,
-  Eye,
-  EyeOff,
-  ChevronDown,
-  ChevronUp,
+  ChevronRight,
+  ChevronLeft,
+  Layers,
+  ListChecks,
 } from 'lucide-react';
 import {
-  JAMB_YEARS,
   SUBJECT_CONFIGS,
   SubjectKey,
-  VerifiedQuestion,
-  getSubjectQuestionsForYear,
 } from '../../data/verifiedTextbooks';
-import { QuestionImageDisplay } from '../common/QuestionImageDisplay';
+import {
+  getSubjectDrillTopics,
+  getTopicDrillQuestionCount,
+  SubjectDrillTopic,
+} from '../../data/jambTopicDrills';
 
 interface PastQuestionsVaultTabProps {
-  onLaunchTest: (title: string, type: string, subject?: string, year?: number) => void;
+  onLaunchTest: (title: string, type: string, subject?: string, year?: number, topic?: string) => void;
   showToast: (msg: string) => void;
 }
 
 export const PastQuestionsVaultTab: React.FC<PastQuestionsVaultTabProps> = ({
+  onLaunchTest,
   showToast,
 }) => {
   const [selectedSubjectKey, setSelectedSubjectKey] = useState<SubjectKey | null>(null);
-  const [selectedYear, setSelectedYear] = useState<number>(2026);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [onlyImages, setOnlyImages] = useState(false);
-  const [revealedQuestionIds, setRevealedQuestionIds] = useState<Record<number, boolean>>({});
-  const [revealAll, setRevealAll] = useState(false);
-  const [activeFilterPanel, setActiveFilterPanel] = useState<'subject' | 'year' | null>(null);
+  const [activeDrillTab, setActiveDrillTab] = useState<'subjects' | 'topics'>('subjects');
 
-  // All 26 available subjects
   const allSubjectKeys = useMemo(() => {
     return Object.keys(SUBJECT_CONFIGS) as SubjectKey[];
   }, []);
 
-  // Load questions for the selected subject and year
-  const currentQuestions: VerifiedQuestion[] = useMemo(() => {
-    if (!selectedSubjectKey) return [];
-    return getSubjectQuestionsForYear(selectedSubjectKey, selectedYear);
-  }, [selectedSubjectKey, selectedYear]);
-
-  // Search and visual diagram filter
-  const filteredQuestions = useMemo(() => {
-    let list = currentQuestions;
-    if (onlyImages) {
-      list = list.filter((q) => q.hasImage || q.imageSvg || q.imageUrl);
-    }
-    if (!searchQuery.trim()) return list;
-    const qLower = searchQuery.toLowerCase();
-    return list.filter(
-      (q) =>
-        q.text.toLowerCase().includes(qLower) ||
-        q.topic.toLowerCase().includes(qLower) ||
-        q.explanation.toLowerCase().includes(qLower) ||
-        Object.values(q.options).some((opt) => opt.toLowerCase().includes(qLower))
-    );
-  }, [currentQuestions, searchQuery, onlyImages]);
-
-  const toggleReveal = (id: number) => {
-    setRevealedQuestionIds((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
-  };
-
-  const handleToggleRevealAll = () => {
-    const nextState = !revealAll;
-    setRevealAll(nextState);
-    const updated: Record<number, boolean> = {};
-    if (nextState) {
-      currentQuestions.forEach((q) => {
-        updated[q.id] = true;
-      });
-    }
-    setRevealedQuestionIds(updated);
-    showToast(nextState ? 'Revealed all answers and textbook citations.' : 'Hid all answers.');
-  };
-
   const currentConfig = selectedSubjectKey ? SUBJECT_CONFIGS[selectedSubjectKey] : null;
+
+  const subjectTopics: SubjectDrillTopic[] = useMemo(() => {
+    if (!selectedSubjectKey) return [];
+    return getSubjectDrillTopics(selectedSubjectKey);
+  }, [selectedSubjectKey]);
+
+  const handleSelectSubject = (key: SubjectKey) => {
+    setSelectedSubjectKey(key);
+    setActiveDrillTab('topics');
+  };
+
+  const handleSelectTopic = (topicTitle: string) => {
+    if (!selectedSubjectKey) return;
+    const cfg = SUBJECT_CONFIGS[selectedSubjectKey];
+    if (!cfg) return;
+    const count = getTopicDrillQuestionCount(selectedSubjectKey, topicTitle);
+    if (count === 0) {
+      showToast(`No questions added under "${topicTitle}" yet.`);
+      return;
+    }
+    onLaunchTest(
+      `JAMB CBT Topic Drills (${cfg.name})`,
+      'topic_drill_100',
+      cfg.name,
+      undefined,
+      topicTitle
+    );
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Top Hero Banner */}
       <div className="relative rounded-3xl p-6 sm:p-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white shadow-xl overflow-hidden border border-slate-800">
         <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        
+
         <div className="relative z-10">
           <div className="max-w-2xl space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-rose-600 text-white rounded-full text-xs font-black uppercase tracking-wider shadow-xs">
-              <Calendar className="w-3.5 h-3.5" />
-              <span>1978 – 2026 Complete UTME Archive (49 Years)</span>
-            </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              JAMB Past Questions &amp; Verified Explanations Bank
+              Topic By Topic Drills
             </h2>
           </div>
         </div>
       </div>
 
-      {/* Verified Textbook Authority Spotlight Banner */}
-      {currentConfig && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-colors">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-xs shrink-0">
-              <BookMarked className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 bg-emerald-200 dark:bg-emerald-900 text-emerald-900 dark:text-emerald-100 rounded text-[10px] font-black uppercase">
-                  Official Accredited Reference
-                </span>
-                <span className="text-xs text-slate-500 font-semibold">{currentConfig.name}</span>
-              </div>
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
-                {currentConfig.bookTitle} — <span className="font-semibold text-slate-600 dark:text-slate-300">{currentConfig.author}</span>
-              </h3>
-              <p className="text-xs text-emerald-800 dark:text-emerald-300">
-                All {selectedYear} questions below are indexed with verified curriculum topics in this volume.
-              </p>
-            </div>
-          </div>
+      {/* 2-Tab Navigation Bar: Subjects -> Topics */}
+      <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+        <button
+          type="button"
+          onClick={() => setActiveDrillTab('subjects')}
+          className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            activeDrillTab === 'subjects'
+              ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs border border-slate-200 dark:border-slate-700'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <BookOpen className="w-4 h-4 shrink-0" />
+          <span>1. Select Subject</span>
+        </button>
 
-          <button
-            onClick={handleToggleRevealAll}
-            className="px-4 py-2 border border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-900 dark:text-emerald-200 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
-          >
-            {revealAll ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            <span>{revealAll ? 'Hide All Explanations' : 'Reveal All Answers & Solutions'}</span>
-          </button>
+        <button
+          type="button"
+          disabled={!currentConfig}
+          onClick={() => currentConfig && setActiveDrillTab('topics')}
+          className={`px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-all ${
+            !currentConfig
+              ? 'text-slate-400 dark:text-slate-600 cursor-not-allowed'
+              : activeDrillTab === 'topics'
+              ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 shadow-xs border border-slate-200 dark:border-slate-700 cursor-pointer'
+              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer'
+          }`}
+        >
+          <ListChecks className="w-4 h-4 shrink-0" />
+          <span className="truncate">
+            2. {currentConfig ? `${currentConfig.name} Topics` : 'Select Topic'}
+          </span>
+        </button>
+      </div>
+
+      {/* TAB 1: SUBJECTS */}
+      {activeDrillTab === 'subjects' && (
+        <div className="space-y-4">
+          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label
+                htmlFor="vault-subject-dropdown"
+                className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5"
+              >
+                <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span>Choose a Subject</span>
+              </label>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                26 Accredited UTME Subjects Available
+              </span>
+            </div>
+
+            <select
+              id="vault-subject-dropdown"
+              value={selectedSubjectKey ?? ''}
+              onChange={(e) => {
+                const val = e.target.value as SubjectKey | '';
+                if (val) {
+                  handleSelectSubject(val);
+                }
+              }}
+              className="w-full px-3.5 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs sm:text-sm cursor-pointer shadow-2xs focus:ring-2 focus:ring-emerald-500/30 transition-all"
+            >
+              <option value="" disabled>
+                -- Choose a Subject --
+              </option>
+              {allSubjectKeys.map((key) => {
+                const cfg = SUBJECT_CONFIGS[key];
+                if (!cfg) return null;
+                return (
+                  <option key={key} value={key}>
+                    {cfg.name} {key === 'english' ? '(Compulsory)' : ''}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
         </div>
       )}
 
-      {/* Two Action Buttons to Access Subject & Exam Year / Search Controls */}
-      <div className="space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => setActiveFilterPanel((prev) => (prev === 'subject' ? null : 'subject'))}
-            aria-expanded={activeFilterPanel === 'subject'}
-            className={`w-full px-4 py-3 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer shadow-2xs ${
-              activeFilterPanel === 'subject'
-                ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-700 text-emerald-950 dark:text-emerald-100'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-emerald-300 dark:hover:border-emerald-700 text-slate-900 dark:text-white'
-            }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+      {/* TAB 2: TOPICS LIST FOR SELECTED SUBJECT */}
+      {activeDrillTab === 'topics' && currentConfig && (
+        <div className="space-y-4 animate-in fade-in duration-150">
+          {/* Selected Subject Header */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-300 dark:border-emerald-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                <BookMarked className="w-5 h-5" />
+              </div>
               <div className="min-w-0">
-                <span className="text-xs font-bold block">Select Subject</span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate block">
-                  {currentConfig ? currentConfig.name : 'Choose a subject to view questions'}
-                </span>
-              </div>
-            </div>
-            {activeFilterPanel === 'subject' ? (
-              <ChevronUp className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-            ) : (
-              <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveFilterPanel((prev) => (prev === 'year' ? null : 'year'))}
-            aria-expanded={activeFilterPanel === 'year'}
-            className={`w-full px-4 py-3 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer shadow-2xs ${
-              activeFilterPanel === 'year'
-                ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-400 dark:border-rose-700 text-rose-950 dark:text-rose-100'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-rose-300 dark:hover:border-rose-700 text-slate-900 dark:text-white'
-            }`}
-          >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Calendar className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-              <div className="min-w-0">
-                <span className="text-xs font-bold block">Exam Year &amp; Search Filters</span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate block">
-                  JAMB {selectedYear}{onlyImages ? ' · Diagrams Only' : ''}{searchQuery ? ` · "${searchQuery}"` : ''}
-                </span>
-              </div>
-            </div>
-            {activeFilterPanel === 'year' ? (
-              <ChevronUp className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
-            ) : (
-              <ChevronDown className="w-4 h-4 shrink-0 text-slate-400" />
-            )}
-          </button>
-        </div>
-
-        {/* Expanded Panel 1: Subject Dropdown Menu Selector */}
-        {activeFilterPanel === 'subject' && (
-          <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3 transition-colors">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                <label htmlFor="vault-subject-dropdown" className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider shrink-0 flex items-center gap-1.5">
-                  <BookOpen className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>Select Subject:</span>
-                </label>
-                <select
-                  id="vault-subject-dropdown"
-                  value={selectedSubjectKey ?? ''}
-                  onChange={(e) => {
-                    const val = e.target.value as SubjectKey | '';
-                    setSelectedSubjectKey(val || null);
-                    setRevealAll(false);
-                    setRevealedQuestionIds({});
-                    setActiveFilterPanel(null);
-                  }}
-                  className="w-full sm:max-w-md px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs cursor-pointer shadow-2xs focus:ring-2 focus:ring-rose-500/30 transition-all"
-                >
-                  <option value="" disabled>
-                    -- Choose a Subject --
-                  </option>
-                  {allSubjectKeys.map((key) => {
-                    const cfg = SUBJECT_CONFIGS[key];
-                    if (!cfg) return null;
-                    return (
-                      <option key={key} value={key}>
-                        {cfg.name} {key === 'english' ? '(Compulsory)' : ''}
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium shrink-0">
-                26 Accredited UTME Subjects Available
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Expanded Panel 2: Year Selector & Search Controls */}
-        {activeFilterPanel === 'year' && (
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3">
-            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-              {/* Year Dropdown & Label */}
-              <div className="flex items-center gap-3 w-full md:w-auto">
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider shrink-0 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-rose-600" />
-                  <span>Exam Year:</span>
-                </span>
-                <select
-                  value={selectedYear}
-                  onChange={(e) => {
-                    setSelectedYear(parseInt(e.target.value, 10));
-                    setRevealAll(false);
-                    setRevealedQuestionIds({});
-                  }}
-                  className="p-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white font-bold text-xs cursor-pointer shadow-2xs focus:ring-2 focus:ring-rose-500/30"
-                >
-                  <optgroup label="Recent Years (2020 - 2026)">
-                    {[2026, 2025, 2024, 2023, 2022, 2021, 2020].map((yr) => (
-                      <option key={yr} value={yr}>
-                        JAMB UTME {yr}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="2010 - 2019 Past Questions">
-                    {[2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012, 2011, 2010].map((yr) => (
-                      <option key={yr} value={yr}>
-                        JAMB UTME {yr}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="2000 - 2009 Past Questions">
-                    {[2009, 2008, 2007, 2006, 2005, 2004, 2003, 2002, 2001, 2000].map((yr) => (
-                      <option key={yr} value={yr}>
-                        JAMB UTME {yr}
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="1978 - 1999 Classic Archive">
-                    {JAMB_YEARS.filter((y) => y < 2000).map((yr) => (
-                      <option key={yr} value={yr}>
-                        JAMB UTME {yr} Classic
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-              </div>
-
-              {/* Search Box */}
-              <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={currentConfig ? `Search ${currentConfig.name} ${selectedYear} questions, topics, formulas...` : `Search ${selectedYear} questions, topics, formulas...`}
-                  className="w-full pl-9 pr-8 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-rose-500/30"
-                />
-                {searchQuery && (
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white text-xs cursor-pointer"
-                  >
-                    ✕
-                  </button>
-                )}
-              </div>
-
-              {/* Visual Diagrams Only Filter Button */}
-              <button
-                type="button"
-                onClick={() => setOnlyImages(!onlyImages)}
-                className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0 ${
-                  onlyImages
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                <span>📊</span>
-                <span>{onlyImages ? 'Diagrams Only (Active)' : 'Diagram Questions'}</span>
-              </button>
-            </div>
-
-            {/* Quick Year Selector */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {JAMB_YEARS.slice(0, 20).map((yr) => (
-                <button
-                  key={yr}
-                  type="button"
-                  onClick={() => {
-                    setSelectedYear(yr);
-                    setRevealAll(false);
-                    setRevealedQuestionIds({});
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                    selectedYear === yr
-                      ? 'bg-rose-600 text-white shadow-xs'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
-                  }`}
-                >
-                  {yr}
-                </button>
-              ))}
-              <span className="text-[10px] text-slate-400 px-1 shrink-0">and 28 more years back to 1978</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {!currentConfig ? (
-        <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3">
-          <BookOpen className="w-8 h-8 text-emerald-600 dark:text-emerald-400 mx-auto" />
-          <div className="space-y-1">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Select a Subject to View Past Questions
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Click <strong>Select Subject</strong> above to choose any of the 26 accredited UTME subjects and load its {selectedYear} past questions.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveFilterPanel('subject')}
-            className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors"
-          >
-            Select Subject
-          </button>
-        </div>
-      ) : (
-        <>
-          {/* Questions Counter Header */}
-          <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-            <div>
-              Showing <strong>{filteredQuestions.length}</strong> of {currentQuestions.length} questions for{' '}
-              <strong className="text-slate-900 dark:text-white">{currentConfig.name} ({selectedYear})</strong>
-            </div>
-            <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-              Ref: {currentConfig.bookTitle}
-            </div>
-          </div>
-
-      {/* Questions List */}
-      <div className="space-y-4">
-        {filteredQuestions.length === 0 ? (
-          <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-500 text-xs">
-            No questions matched your search query &ldquo;{searchQuery}&rdquo;. Try another topic or keyword.
-          </div>
-        ) : (
-          filteredQuestions.map((q, qIdx) => {
-            const isRevealed = revealAll || revealedQuestionIds[q.id];
-            return (
-              <div
-                key={`vault-q-${q.id || 'q'}-${qIdx}`}
-                className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xs space-y-3 transition-colors"
-              >
-                {/* Question Header */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-black text-xs flex items-center justify-center">
-                      {q.questionNumber || q.id % 100}
-                    </span>
-                    <span className="px-2 py-0.5 bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300 rounded font-black text-[10px]">
-                      JAMB {q.year}
-                    </span>
-                    <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded font-semibold text-[10px]">
-                      {q.subject}
-                    </span>
-                    <span className="text-slate-500 text-xs font-medium">
-                      [{q.topic}]
-                    </span>
-                    {(q.hasImage || q.imageSvg || q.imageUrl) && (
-                      <span className="px-2 py-0.5 bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded font-black text-[10px] flex items-center gap-1">
-                        <span>📊</span> Illustrated
-                      </span>
-                    )}
-                  </div>
-
-                  <button
-                    onClick={() => toggleReveal(q.id)}
-                    className="px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    {isRevealed ? (
-                      <>
-                        <EyeOff className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Hide Answer</span>
-                      </>
-                    ) : (
-                      <>
-                        <Eye className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Show Answer &amp; Solution</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-                {/* Question Body */}
-                <p className="text-sm font-bold text-black dark:text-white leading-relaxed">
-                  {q.text}
+                <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">
+                  {currentConfig.name} — Select a Topic
+                </h3>
+                <p className="text-xs text-emerald-800 dark:text-emerald-300">
+                  {subjectTopics.length} topics available. Pick a topic to launch a timed CBT drill.
                 </p>
+              </div>
+            </div>
 
-                {/* Visual Diagram if present */}
-                {(q.imageSvg || q.imageUrl) && (
-                  <QuestionImageDisplay
-                    imageSvg={q.imageSvg}
-                    imageUrl={q.imageUrl}
-                    caption={q.imageCaption}
-                    alt={q.imageAlt}
-                  />
-                )}
+            <button
+              type="button"
+              onClick={() => setActiveDrillTab('subjects')}
+              className="px-3.5 py-2 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-900 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/40 text-emerald-900 dark:text-emerald-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>Change Subject</span>
+            </button>
+          </div>
 
-                {/* Options Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  {Object.entries(q.options).map(([optKey, optVal]) => {
-                    const isAnswer = isRevealed && optKey === q.answer;
-                    return (
-                      <div
-                        key={optKey}
-                        className={`p-3 rounded-xl border flex items-center gap-2.5 transition-colors bg-white dark:bg-slate-900 ${
-                          isAnswer
-                            ? 'border-2 border-slate-950 dark:border-white text-black dark:text-white font-bold shadow-2xs'
-                            : 'border border-slate-300 dark:border-slate-700 text-black dark:text-slate-100 font-medium'
-                        }`}
-                      >
-                        <span
-                          className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                            isAnswer
-                              ? 'bg-black text-white dark:bg-white dark:text-black'
-                              : 'bg-slate-100 dark:bg-slate-700 text-black dark:text-slate-200 border border-slate-300 dark:border-slate-600'
-                          }`}
-                        >
-                          {optKey}
-                        </span>
-                        <span className="text-black dark:text-white flex-1">{optVal}</span>
-                        {isAnswer && (
-                          <span className="ml-auto text-[10px] font-black uppercase text-black dark:text-white shrink-0">
-                            ✓ Correct
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
+          {/* All Topics Mixed Option */}
+          <button
+            type="button"
+            onClick={() => handleSelectTopic('All Topics (Mixed Drill)')}
+            className="w-full p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-emerald-500/70 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-2xs"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Layers className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-sm font-black text-slate-900 dark:text-white block">
+                  All Topics (Mixed Drill)
+                </span>
+                <span className="text-xs text-slate-500 dark:text-slate-400 block">
+                  Practice across every topic in {currentConfig.name}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
+                {selectedSubjectKey ? getTopicDrillQuestionCount(selectedSubjectKey) : 0} Qs
+              </span>
+              <ChevronRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            </div>
+          </button>
+
+          {/* Full List of Topics */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
+            {subjectTopics.map((topic, idx) => (
+              <button
+                key={topic.id}
+                type="button"
+                onClick={() => handleSelectTopic(topic.title)}
+                className="w-full px-4 py-3.5 hover:bg-emerald-50/70 dark:hover:bg-slate-800/70 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-black text-xs flex items-center justify-center shrink-0">
+                    {idx + 1}
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                    {topic.title}
+                  </span>
                 </div>
 
-                {/* Answer and Verified Textbook Reference Box */}
-                {isRevealed && (
-                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 space-y-2 text-xs animate-in fade-in">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-slate-700">
-                      <div className="flex items-center gap-2 text-black dark:text-white font-bold">
-                        <CheckCircle2 className="w-4 h-4 text-black dark:text-white" />
-                        <span>Official Correct Answer: Option {q.answer}</span>
-                      </div>
-                      <span className="text-[11px] font-mono text-slate-700 dark:text-slate-300 font-semibold">
-                        Verified Reference: {q.textbookRef}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <span className="text-[11px] font-bold text-black dark:text-white uppercase tracking-wider block">
-                        Step-by-Step Textbook Explanation:
-                      </span>
-                      <p className="text-black dark:text-slate-100 leading-relaxed font-normal">
-                        {q.explanation}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
-      </div>
-        </>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                    topic.questionCount > 0
+                      ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                  }`}>
+                    {topic.questionCount} Qs
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );
