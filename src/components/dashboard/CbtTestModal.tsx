@@ -61,7 +61,11 @@ import {
   BASIC_SUBJECT_ORDER,
 } from '../../data/basicQuestionBank';
 import { getNewSchoolPhysicsRef } from '../../data/newSchoolPhysicsRefs';
-import { generateTopicDrillQuestions } from '../../data/jambTopicDrills';
+import {
+  generateTopicDrillQuestions,
+  getTopicDrillSeenSignatures,
+  recordTopicDrillProgress,
+} from '../../data/jambTopicDrills';
 
 interface CbtTestModalProps {
   isOpen: boolean;
@@ -458,7 +462,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
             effectiveSubjects[0] || 'Use of English',
             initialTopic,
             effectiveCount || 100,
-            getSeenQuestionSignatures()
+            getTopicDrillSeenSignatures()
           )
         : assembleUtmeTest({
             subjects: effectiveSubjects,
@@ -507,6 +511,8 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     // Record question IDs and signatures per subject bucket so round-robin cycles reset cleanly
     if (isBasicBio) {
       recordBasicSubjectProgress(finalQuestions);
+    } else if (isTopicDrill) {
+      recordTopicDrillProgress(effectiveSubjects[0] || 'Use of English', finalQuestions);
     } else {
       markQuestionsSeen(finalQuestions.map((q) => q.id));
       recordJambSubjectProgress(finalQuestions);

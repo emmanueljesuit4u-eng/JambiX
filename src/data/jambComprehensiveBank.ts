@@ -12,6 +12,22 @@
 import { NOVEL_EXAM_QUESTIONS } from './jambNovelsData';
 import { VerifiedQuestion, SubjectKey } from './jambPastQuestions';
 import { TOUGH_ENGLISH_QUESTIONS } from './jambToughQuestionsBank';
+import {
+  ENGLISH_CONCORD_ITEMS,
+  ENGLISH_CONCORD_TOPIC_TITLE,
+} from './englishConcordBank';
+import {
+  ENGLISH_TENSES_ITEMS,
+  ENGLISH_TENSES_TOPIC_TITLE,
+} from './englishTensesBank';
+import {
+  ENGLISH_SYNONYMS_ITEMS,
+  ENGLISH_SYNONYMS_TOPIC_TITLE,
+} from './englishSynonymsBank';
+import {
+  ENGLISH_IDIOMS_ITEMS,
+  ENGLISH_IDIOMS_TOPIC_TITLE,
+} from './englishIdiomsBank';
 import { getLastRunSubjectSignatures } from './jambQuestionBankEngine';
 
 export interface BankQuestionDefinition {
@@ -829,7 +845,47 @@ export const ENGLISH_GENERAL_BANK: BankQuestionDefinition[] = [
     explanation: '"A blessing in disguise" is something that appears bad or unfortunate at first, but turns out to produce beneficial results. (A-Z OF ENGLISH, Chapter 12, p. 374).',
     bookTitle: 'A-Z OF ENGLISH', author: 'B.O. Dele Ashade', textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, p. 374'
   },
-  ...TOUGH_ENGLISH_QUESTIONS
+  ...TOUGH_ENGLISH_QUESTIONS,
+  ...ENGLISH_CONCORD_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_CONCORD_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 1',
+  })),
+  ...ENGLISH_TENSES_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_TENSES_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 2',
+  })),
+  ...ENGLISH_SYNONYMS_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_SYNONYMS_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 3',
+  })),
+  ...ENGLISH_IDIOMS_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_IDIOMS_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 12',
+  })),
 ];
 
 // Helper to pull distinct questions from prescribed novels when available.
@@ -1084,7 +1140,7 @@ export function getGeneralEnglishQuestions(
     }
   }
 
-  // Pass 4: Dynamic fallback only if count exceeds total ENGLISH_GENERAL_BANK size (122)
+  // Pass 4: Dynamic fallback only if count exceeds total ENGLISH_GENERAL_BANK size
   let englishGenAttempt = 0;
   while (picked.length < count && englishGenAttempt < 1500) {
     englishGenAttempt++;

@@ -2,15 +2,17 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * UNIPORT BASIC QUESTION BANK (2,300 QUESTIONS ACROSS 5 SUBJECTS)
+ * UNIPORT BASIC QUESTION BANK (2,500 QUESTIONS ACROSS 5 SUBJECTS)
  * Completely isolated from the JAMB UTME bank.
  *
  * Composition:
- * - Use of English: 400 questions (18 balanced clusters across Set 1 Q1–100, Set 2 Q101–200,
- *                                  Set 3 Q201–300 Verbs, and Set 4 Q301–400 Word Classes:
+ * - Use of English: 600 questions (19 balanced clusters across Set 1 Q1–100, Set 2 Q101–200,
+ *                                  Set 3 Q201–300 Verbs, Set 4 Q301–400 Word Classes, and
+ *                                  Set 5 Q401–600 Grammatical Concord & Subject-Verb Agreement:
  *                                  Comprehension & Summary, Lexis/Synonyms/Antonyms/Spelling,
  *                                  Grammar/Concord/Sentence Structure, Idioms & Figurative Language,
- *                                  Oral Forms, 8 Verbs clusters, plus 5 Word Classes clusters)
+ *                                  Oral Forms, 8 Verbs clusters, 5 Word Classes clusters, plus
+ *                                  Grammatical Concord & Subject-Verb Agreement)
  * - Biology:        700 questions (32 syllabus topic clusters across Part 1 Biological Organisation,
  *                                  Part 2 Vertebrates, Part 3 Invertebrates, Part 4 Animal Nutrition,
  *                                  Part 5 Animal Nutrition Advanced & Food Tests, and

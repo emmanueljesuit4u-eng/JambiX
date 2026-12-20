@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  *
- * UNIPORT BASIC QUESTION BANK — USE OF ENGLISH (QUESTIONS 1–400)
+ * UNIPORT BASIC QUESTION BANK — USE OF ENGLISH (QUESTIONS 1–600)
  * Covers:
  * - Set 1 (Q1–100):   Comprehension & Summary, Lexis & Structure, Oral Forms
  * - Set 2 (Q101–200): Tough UTME-Style Comprehension Skills, Lexis & Structure (Synonyms,
@@ -13,10 +13,15 @@
  *                     Voice/Mood/Agreement)
  * - Set 4 (Q301–400): Word Classes (Open & Closed Classes, Nouns & Grammatical Functions,
  *                     Types of Nouns, Countable & Uncountable Nouns, Advanced Analysis)
+ * - Set 5 (Q401–600): Grammatical Concord & Subject-Verb Agreement (200 questions)
  */
 
 import { BASIC_ENGLISH_VERBS_ITEMS } from './basicEnglishVerbsBank';
 import { BASIC_ENGLISH_WORD_CLASSES_ITEMS } from './basicEnglishWordClassesBank';
+import {
+  ENGLISH_CONCORD_ITEMS,
+  ENGLISH_CONCORD_TOPIC_TITLE,
+} from './englishConcordBank';
 
 export interface BasicBankQuestion {
   id: string;
@@ -3264,8 +3269,23 @@ const BASIC_ENGLISH_CORE_ITEMS: BasicBankQuestion[] = [
   },
 ];
 
+const BASIC_ENGLISH_CONCORD_ITEMS: BasicBankQuestion[] = ENGLISH_CONCORD_ITEMS.map(
+  (item): BasicBankQuestion => ({
+    id: `basic_eng_${400 + item.number}`,
+    questionNumber: 400 + item.number,
+    subject: 'Use of English',
+    topicCluster: ENGLISH_CONCORD_TOPIC_TITLE,
+    topic: ENGLISH_CONCORD_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+  })
+);
+
 export const BASIC_ENGLISH_ITEMS: BasicBankQuestion[] = [
   ...BASIC_ENGLISH_CORE_ITEMS,
   ...BASIC_ENGLISH_VERBS_ITEMS,
   ...BASIC_ENGLISH_WORD_CLASSES_ITEMS,
+  ...BASIC_ENGLISH_CONCORD_ITEMS,
 ];
