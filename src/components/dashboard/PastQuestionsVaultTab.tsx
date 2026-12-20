@@ -16,7 +16,6 @@ import {
   BookMarked,
   ChevronRight,
   ChevronLeft,
-  Layers,
   ListChecks,
 } from 'lucide-react';
 import {
@@ -197,33 +196,6 @@ export const PastQuestionsVaultTab: React.FC<PastQuestionsVaultTabProps> = ({
               <span>Change Subject</span>
             </button>
           </div>
-
-          {/* All Topics Mixed Option */}
-          <button
-            type="button"
-            onClick={() => handleSelectTopic('All Topics (Mixed Drill)')}
-            className="w-full p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-emerald-500/70 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30 flex items-center justify-between gap-3 text-left transition-all cursor-pointer shadow-2xs"
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <Layers className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-sm font-black text-slate-900 dark:text-white block">
-                  All Topics (Mixed Drill)
-                </span>
-                <span className="text-xs text-slate-500 dark:text-slate-400 block">
-                  Practice across every topic in {currentConfig.name}
-                </span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
-                {selectedSubjectKey ? getTopicDrillQuestionCount(selectedSubjectKey) : 0} Qs
-              </span>
-              <ChevronRight className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            </div>
-          </button>
 
           {/* Full List of Topics */}
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
