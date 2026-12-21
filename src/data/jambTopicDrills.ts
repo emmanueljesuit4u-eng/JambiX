@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Dedicated Topic By Topic Drills question bank, topic directory,
- * and cross-topic round-robin exhaustion engine for all 26 accredited subjects.
+ * and strictly isolated per-topic exhaustion engine for all 26 accredited subjects.
  *
- * Guarantees for every subject:
- * 1. Picks unseen questions from the selected topic first (avoiding immediate back-to-back repeats).
- * 2. When a topic has fewer unseen questions than the requested drill size (50 or 100),
- *    round-robins across all other populated topics in that subject (least-visited topics first)
- *    until every unseen question across the subject is exhausted.
- * 3. Independently resets each subject's cycle once exhausted, preserving only wrap-around items
- *    and last-run signatures to prevent back-to-back repeats.
+ * Guarantees for every subject and every topic:
+ * 1. Strictly draws questions ONLY from the selected topic — never round-robins or
+ *    pulls questions from any other topic in the subject.
+ * 2. Tracks seen and last-run signatures independently per topic so practicing one topic
+ *    never affects another topic's rotation or reset state.
+ * 3. Independently resets each topic's cycle once 100% of that topic's questions have
+ *    been seen, preserving only wrap-around items and last-run signatures to prevent
+ *    immediate back-to-back repeats within that topic.
  * 4. Strictly isolated from the main JAMB CBT Simulator, Novels tab, and Basic tab tracking.
  */
 
@@ -293,8 +294,16 @@ function getTopicDrillLastRunMap(): Record<string, string[]> {
   }
 }
 
-export function getTopicDrillLastRunSignatures(subjectKey: SubjectKey): Set<string> {
-  const arr = getTopicDrillLastRunMap()[subjectKey];
+export function getTopicDrillLastRunSignatures(
+  subjectKey: SubjectKey,
+  topicTitle?: string
+): Set<string> {
+  const map = getTopicDrillLastRunMap();
+  if (topicTitle && topicTitle.trim()) {
+    const arr = map[getBucketKey(subjectKey, topicTitle)];
+    return Array.isArray(arr) ? new Set(arr) : new Set();
+  }
+  const arr = map[subjectKey];
   return Array.isArray(arr) ? new Set(arr) : new Set();
 }
 
@@ -403,11 +412,12 @@ export function getSubjectDrillTopics(subjectKey: SubjectKey): SubjectDrillTopic
 
 /**
  * Generates a CBT Topic Drill strictly from TOPIC_DRILL_QUESTIONS_BANK.
- * - Prioritizes unseen questions from the selected topic first (avoiding last-run repeats).
- * - Round-robins across all other populated topics in the same subject (least-visited first)
- *   whenever more questions are needed to fill `targetCount`, until all unseen items in the
- *   subject are exhausted.
- * - Wraps around cleanly across populated topics when all unseen items are exhausted.
+ * - When a specific topic is selected, draws EXCLUSIVELY from that topic's bucket.
+ *   Never round-robins or pulls questions from any other topic in the subject.
+ * - Prioritizes unseen questions within the selected topic (avoiding immediate last-run repeats).
+ * - If the selected topic has fewer questions than `targetCount`, returns all available
+ *   questions from that topic only (never pads from other topics).
+ * - Wraps around cleanly within the same topic once 100% of its unseen items are exhausted.
  * - Never pulls questions from the main JAMB CBT bank, Novels tab, or Basic tab.
  */
 export function generateTopicDrillQuestions(
@@ -420,7 +430,7 @@ export function generateTopicDrillQuestions(
   const config = SUBJECT_CONFIGS[subjectKey] || SUBJECT_CONFIGS.english;
   const buckets = getSubjectBuckets(subjectKey);
 
-  if (buckets.length === 0) {
+  if (buckets.length === 0 || targetCount <= 0) {
     return [];
   }
 
@@ -431,11 +441,23 @@ export function generateTopicDrillQuestions(
     normKey(trimmedTopic) === 'all topics';
   const primaryBucketKey = isAllTopics ? null : getBucketKey(subjectKey, trimmedTopic);
 
+  // Strict per-topic isolation: when a topic is specified, operate ONLY on that topic's bucket
+  const activeBuckets = isAllTopics
+    ? buckets
+    : buckets.filter((b) => b.bucketKey === primaryBucketKey);
+
+  if (activeBuckets.length === 0) {
+    return [];
+  }
+
+  const maxAvailable = activeBuckets.reduce((sum, b) => sum + b.items.length, 0);
+  const effectiveTarget = Math.min(targetCount, maxAvailable);
+
   const unseenPools: Record<string, VerifiedQuestion[]> = {};
   const seenPools: Record<string, VerifiedQuestion[]> = {};
   const allBucketKeys: string[] = [];
 
-  for (const { bucketKey, items } of buckets) {
+  for (const { bucketKey, items } of activeBuckets) {
     allBucketKeys.push(bucketKey);
     const unseen: VerifiedQuestion[] = [];
     const seen: VerifiedQuestion[] = [];
@@ -451,7 +473,9 @@ export function generateTopicDrillQuestions(
     seenPools[bucketKey] = shuffle(seen);
   }
 
-  const lastRunSigs = getTopicDrillLastRunSignatures(subjectKey);
+  const lastRunSigs = primaryBucketKey
+    ? getTopicDrillLastRunSignatures(subjectKey, trimmedTopic)
+    : getTopicDrillLastRunSignatures(subjectKey);
   const visits = getTopicDrillSubjectVisits(subjectKey);
   const usedSigs = new Set<string>();
   const pickedCountByBucket: Record<string, number> = {};
@@ -476,78 +500,77 @@ export function generateTopicDrillQuestions(
     return true;
   };
 
-  // Build ordered list of other populated topics (least visited first)
-  const otherBucketKeys = sortBucketsByLeastVisited(
-    allBucketKeys.filter((k) => k !== primaryBucketKey),
-    visits
-  );
-  const hasPrimaryBucket = Boolean(primaryBucketKey && unseenPools[primaryBucketKey]);
+  if (!isAllTopics && primaryBucketKey) {
+    // STRICT SINGLE-TOPIC MODE: draw strictly from this topic only
+    const unseenPool = unseenPools[primaryBucketKey];
+    const seenPool = seenPools[primaryBucketKey];
 
-  // Pass 1A & 1B: Pull unseen questions from the selected topic FIRST
-  if (hasPrimaryBucket && primaryBucketKey) {
-    const pool = unseenPools[primaryBucketKey];
-    while (picked.length < targetCount && pullOne(pool, primaryBucketKey, true)) {
-      // keep drawing unseen non-last-run questions from selected topic
+    // Pass 1A & 1B: Unseen questions in this topic (non-last-run first)
+    while (picked.length < effectiveTarget && pullOne(unseenPool, primaryBucketKey, true)) {
+      // keep drawing unseen non-last-run items from this topic
     }
-    while (picked.length < targetCount && pullOne(pool, primaryBucketKey, false)) {
-      // draw any remaining unseen questions from selected topic
+    while (picked.length < effectiveTarget && pullOne(unseenPool, primaryBucketKey, false)) {
+      // draw any remaining unseen items from this topic
     }
-  }
 
-  // Pass 2A & 2B: Round-robin unseen questions across all other populated topics in this subject
-  const rrUnseenKeys = hasPrimaryBucket
-    ? otherBucketKeys
-    : sortBucketsByLeastVisited(allBucketKeys, visits);
-
-  let madeProgress = true;
-  while (picked.length < targetCount && madeProgress) {
-    madeProgress = false;
-    for (const bKey of rrUnseenKeys) {
-      if (picked.length >= targetCount) break;
-      if (pullOne(unseenPools[bKey], bKey, true)) {
-        madeProgress = true;
-      }
+    // Pass 2A & 2B: Wrap around ONLY within this same topic once all unseen items are exhausted
+    while (picked.length < effectiveTarget && pullOne(seenPool, primaryBucketKey, true)) {
+      // prefer seen items not in the immediately preceding run of this topic
     }
-  }
-  madeProgress = true;
-  while (picked.length < targetCount && madeProgress) {
-    madeProgress = false;
-    for (const bKey of rrUnseenKeys) {
-      if (picked.length >= targetCount) break;
-      if (pullOne(unseenPools[bKey], bKey, false)) {
-        madeProgress = true;
-      }
+    while (picked.length < effectiveTarget && pullOne(seenPool, primaryBucketKey, false)) {
+      // fill up to topic size without duplicating within the same drill
     }
-  }
+  } else {
+    // Mixed "all topics" fallback (only when no specific topic is requested)
+    const rrUnseenKeys = sortBucketsByLeastVisited(allBucketKeys, visits);
 
-  // Pass 3: Wrap-around round-robin across seen pools (ONLY after all unseen items are exhausted)
-  // Prioritize topics least sampled during this test, skipping immediate last-run items
-  if (picked.length < targetCount) {
-    const wrapVisits: Record<string, number> = {};
-    for (const bKey of allBucketKeys) {
-      wrapVisits[bKey] = (pickedCountByBucket[bKey] || 0) * 10000 + (visits[bKey] || 0);
-    }
-    const wrapOrder = sortBucketsByLeastVisited(allBucketKeys, wrapVisits);
-
-    madeProgress = true;
-    while (picked.length < targetCount && madeProgress) {
+    let madeProgress = true;
+    while (picked.length < effectiveTarget && madeProgress) {
       madeProgress = false;
-      for (const bKey of wrapOrder) {
-        if (picked.length >= targetCount) break;
-        if (pullOne(seenPools[bKey], bKey, true)) {
+      for (const bKey of rrUnseenKeys) {
+        if (picked.length >= effectiveTarget) break;
+        if (pullOne(unseenPools[bKey], bKey, true)) {
+          madeProgress = true;
+        }
+      }
+    }
+    madeProgress = true;
+    while (picked.length < effectiveTarget && madeProgress) {
+      madeProgress = false;
+      for (const bKey of rrUnseenKeys) {
+        if (picked.length >= effectiveTarget) break;
+        if (pullOne(unseenPools[bKey], bKey, false)) {
           madeProgress = true;
         }
       }
     }
 
-    // Pass 4: Final safety net if total bank size < targetCount + lastRunSigs
-    madeProgress = true;
-    while (picked.length < targetCount && madeProgress) {
-      madeProgress = false;
-      for (const bKey of wrapOrder) {
-        if (picked.length >= targetCount) break;
-        if (pullOne(seenPools[bKey], bKey, false)) {
-          madeProgress = true;
+    if (picked.length < effectiveTarget) {
+      const wrapVisits: Record<string, number> = {};
+      for (const bKey of allBucketKeys) {
+        wrapVisits[bKey] = (pickedCountByBucket[bKey] || 0) * 10000 + (visits[bKey] || 0);
+      }
+      const wrapOrder = sortBucketsByLeastVisited(allBucketKeys, wrapVisits);
+
+      madeProgress = true;
+      while (picked.length < effectiveTarget && madeProgress) {
+        madeProgress = false;
+        for (const bKey of wrapOrder) {
+          if (picked.length >= effectiveTarget) break;
+          if (pullOne(seenPools[bKey], bKey, true)) {
+            madeProgress = true;
+          }
+        }
+      }
+
+      madeProgress = true;
+      while (picked.length < effectiveTarget && madeProgress) {
+        madeProgress = false;
+        for (const bKey of wrapOrder) {
+          if (picked.length >= effectiveTarget) break;
+          if (pullOne(seenPools[bKey], bKey, false)) {
+            madeProgress = true;
+          }
         }
       }
     }
@@ -570,15 +593,16 @@ export function generateTopicDrillQuestions(
 }
 
 /**
- * Records seen signatures, last-run signatures, and per-topic visit counts for a
- * Topic By Topic Drill. Independently resets the subject's cycle once 100% of its
- * populated topic drill questions have been seen—carrying over only wrap-around
- * items while `lastRunSigs` prevents immediate back-to-back repeats.
+ * Records seen signatures, per-topic last-run signatures, and per-topic visit counts
+ * for a Topic By Topic Drill. Independently resets each topic's cycle once 100% of that
+ * topic's questions have been seen—carrying over only wrap-around items from that topic
+ * while per-topic `lastRunSigs` prevents immediate back-to-back repeats.
  */
 export function recordTopicDrillProgress(
   subjectInput: string,
   pickedQuestions: VerifiedQuestion[],
-  existingSet?: Set<string>
+  existingSet?: Set<string>,
+  topicTitle?: string
 ): Set<string> {
   const subjectKey = normalizeSubjectKey(subjectInput);
   const buckets = getSubjectBuckets(subjectKey);
@@ -586,28 +610,40 @@ export function recordTopicDrillProgress(
   const nextSeen = new Set<string>(prevSeen);
 
   const sigToBucket = new Map<string, string>();
-  const subjectSigs: string[] = [];
+  const bucketToSigs = new Map<string, string[]>();
   for (const { bucketKey, items } of buckets) {
+    const sigs: string[] = [];
     for (const q of items) {
       const sig = getDrillSig(q);
       sigToBucket.set(sig, bucketKey);
-      subjectSigs.push(sig);
+      sigs.push(sig);
     }
+    bucketToSigs.set(bucketKey, sigs);
   }
 
-  const currentRunSigs = new Set<string>();
   const lastRunMap = getTopicDrillLastRunMap();
   const visitsMap = getTopicDrillVisitsMap();
   const subjectVisits: Record<string, number> = { ...(visitsMap[subjectKey] || {}) };
+
+  const currentRunSigs = new Set<string>();
+  const touchedBuckets = new Map<string, Set<string>>();
+  const explicitBucketKey =
+    topicTitle && topicTitle.trim() ? getBucketKey(subjectKey, topicTitle) : null;
 
   for (const q of pickedQuestions) {
     const sig = getDrillSig(q);
     if (!sig) continue;
     nextSeen.add(sig);
     currentRunSigs.add(sig);
-    const bKey = sigToBucket.get(sig);
+    const bKey = sigToBucket.get(sig) || (q.topic ? getBucketKey(subjectKey, q.topic) : explicitBucketKey);
     if (bKey) {
       subjectVisits[bKey] = (subjectVisits[bKey] || 0) + 1;
+      let bucketRunSigs = touchedBuckets.get(bKey);
+      if (!bucketRunSigs) {
+        bucketRunSigs = new Set<string>();
+        touchedBuckets.set(bKey, bucketRunSigs);
+      }
+      bucketRunSigs.add(sig);
     }
   }
 
@@ -615,28 +651,32 @@ export function recordTopicDrillProgress(
     lastRunMap[subjectKey] = Array.from(currentRunSigs);
   }
 
-  const isExhausted =
-    subjectSigs.length > 0 && subjectSigs.every((sig) => nextSeen.has(sig));
-
-  if (isExhausted) {
-    for (const sig of subjectSigs) {
-      nextSeen.delete(sig);
+  // Update last-run signatures and check cycle exhaustion independently PER TOPIC
+  for (const [bKey, bucketRunSigs] of touchedBuckets.entries()) {
+    if (bucketRunSigs.size > 0) {
+      lastRunMap[bKey] = Array.from(bucketRunSigs);
     }
-    const resetVisits: Record<string, number> = {};
-    for (const sig of currentRunSigs) {
-      if (prevSeen.has(sig)) {
-        nextSeen.add(sig);
-        const bKey = sigToBucket.get(sig);
-        if (bKey) {
-          resetVisits[bKey] = (resetVisits[bKey] || 0) + 1;
+
+    const topicSigs = bucketToSigs.get(bKey) || [];
+    const isTopicExhausted =
+      topicSigs.length > 0 && topicSigs.every((sig) => nextSeen.has(sig));
+
+    if (isTopicExhausted) {
+      for (const sig of topicSigs) {
+        nextSeen.delete(sig);
+      }
+      let resetCount = 0;
+      for (const sig of bucketRunSigs) {
+        if (prevSeen.has(sig)) {
+          nextSeen.add(sig);
+          resetCount += 1;
         }
       }
+      subjectVisits[bKey] = resetCount;
     }
-    visitsMap[subjectKey] = resetVisits;
-  } else {
-    visitsMap[subjectKey] = subjectVisits;
   }
 
+  visitsMap[subjectKey] = subjectVisits;
   saveTopicDrillSeenSignatures(nextSeen);
   saveTopicDrillLastRunMap(lastRunMap);
   saveTopicDrillVisitsMap(visitsMap);

@@ -508,11 +508,16 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
     setShowBasicExitConfirm(false);
     setTestStarted(true);
 
-    // Record question IDs and signatures per subject bucket so round-robin cycles reset cleanly
+    // Record question IDs and signatures per subject/topic bucket so cycles reset cleanly
     if (isBasicBio) {
       recordBasicSubjectProgress(finalQuestions);
     } else if (isTopicDrill) {
-      recordTopicDrillProgress(effectiveSubjects[0] || 'Use of English', finalQuestions);
+      recordTopicDrillProgress(
+        effectiveSubjects[0] || 'Use of English',
+        finalQuestions,
+        undefined,
+        initialTopic
+      );
     } else {
       markQuestionsSeen(finalQuestions.map((q) => q.id));
       recordJambSubjectProgress(finalQuestions);
