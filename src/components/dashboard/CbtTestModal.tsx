@@ -1161,7 +1161,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
                           </div>
 
                           {/* Question text */}
-                          <p className="font-semibold text-slate-800 dark:text-slate-100 leading-relaxed text-xs">
+                          <p className="font-semibold text-slate-800 dark:text-slate-100 leading-relaxed text-xs whitespace-pre-line">
                             {q.text}
                           </p>
 
@@ -1826,7 +1826,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
 
               {/* Question Card - Clean, readable, with redundant tags stripped */}
               <div className="p-4 sm:p-5 bg-slate-50 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-3">
-                <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 leading-relaxed">
+                <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 leading-relaxed whitespace-pre-line">
                   {(activeQuestions[currentQuestionIndex]?.text || '').replace(/^\[JAMB UTME[^\]]+\]\s*/i, '')}
                 </p>
 

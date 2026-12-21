@@ -54,6 +54,22 @@ import {
   ENGLISH_IDIOMS_ITEMS,
   ENGLISH_IDIOMS_TOPIC_TITLE,
 } from './englishIdiomsBank';
+import {
+  ENGLISH_ANTONYMS_ITEMS,
+  ENGLISH_ANTONYMS_TOPIC_TITLE,
+} from './englishAntonymsBank';
+import {
+  ENGLISH_PREPOSITIONS_ITEMS,
+  ENGLISH_PREPOSITIONS_TOPIC_TITLE,
+} from './englishPrepositionsBank';
+import {
+  ENGLISH_SENTENCES_ITEMS,
+  ENGLISH_SENTENCES_TOPIC_TITLE,
+} from './englishSentencesBank';
+import {
+  ENGLISH_COMPREHENSION_ITEMS,
+  ENGLISH_COMPREHENSION_TOPIC_TITLE,
+} from './englishComprehensionBank';
 
 export interface SubjectDrillTopic {
   id: string;
@@ -164,6 +180,74 @@ export const TOPIC_DRILL_QUESTIONS_BANK: Record<string, VerifiedQuestion[]> = {
       bookTitle: 'A-Z OF ENGLISH',
       author: 'B.O. Dele Ashade',
       textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 12 (Q${item.number})`,
+      hasImage: false,
+    })
+  ),
+  [getBucketKey('english', ENGLISH_ANTONYMS_TOPIC_TITLE)]: ENGLISH_ANTONYMS_ITEMS.map(
+    (item): VerifiedQuestion => ({
+      id: 920800 + item.number,
+      year: 2026,
+      questionNumber: item.number,
+      subject: 'Use of English',
+      topic: ENGLISH_ANTONYMS_TOPIC_TITLE,
+      text: item.text,
+      options: { ...item.options },
+      answer: item.answer,
+      explanation: item.explanation,
+      bookTitle: 'A-Z OF ENGLISH',
+      author: 'B.O. Dele Ashade',
+      textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 4 (Q${item.number})`,
+      hasImage: false,
+    })
+  ),
+  [getBucketKey('english', ENGLISH_PREPOSITIONS_TOPIC_TITLE)]: ENGLISH_PREPOSITIONS_ITEMS.map(
+    (item): VerifiedQuestion => ({
+      id: 920900 + item.number,
+      year: 2026,
+      questionNumber: item.number,
+      subject: 'Use of English',
+      topic: ENGLISH_PREPOSITIONS_TOPIC_TITLE,
+      text: item.text,
+      options: { ...item.options },
+      answer: item.answer,
+      explanation: item.explanation,
+      bookTitle: 'A-Z OF ENGLISH',
+      author: 'B.O. Dele Ashade',
+      textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 5 (Q${item.number})`,
+      hasImage: false,
+    })
+  ),
+  [getBucketKey('english', ENGLISH_SENTENCES_TOPIC_TITLE)]: ENGLISH_SENTENCES_ITEMS.map(
+    (item): VerifiedQuestion => ({
+      id: 921000 + item.number,
+      year: 2026,
+      questionNumber: item.number,
+      subject: 'Use of English',
+      topic: ENGLISH_SENTENCES_TOPIC_TITLE,
+      text: item.text,
+      options: { ...item.options },
+      answer: item.answer,
+      explanation: item.explanation,
+      bookTitle: 'A-Z OF ENGLISH',
+      author: 'B.O. Dele Ashade',
+      textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 6 (Q${item.number})`,
+      hasImage: false,
+    })
+  ),
+  [getBucketKey('english', ENGLISH_COMPREHENSION_TOPIC_TITLE)]: ENGLISH_COMPREHENSION_ITEMS.map(
+    (item): VerifiedQuestion => ({
+      id: 921100 + item.number,
+      year: 2026,
+      questionNumber: item.number,
+      subject: 'Use of English',
+      topic: ENGLISH_COMPREHENSION_TOPIC_TITLE,
+      text: item.text,
+      options: { ...item.options },
+      answer: item.answer,
+      explanation: item.explanation,
+      bookTitle: 'A-Z OF ENGLISH',
+      author: 'B.O. Dele Ashade',
+      textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 7 (Q${item.number})`,
       hasImage: false,
     })
   ),

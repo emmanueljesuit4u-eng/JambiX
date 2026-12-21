@@ -28,6 +28,22 @@ import {
   ENGLISH_IDIOMS_ITEMS,
   ENGLISH_IDIOMS_TOPIC_TITLE,
 } from './englishIdiomsBank';
+import {
+  ENGLISH_ANTONYMS_ITEMS,
+  ENGLISH_ANTONYMS_TOPIC_TITLE,
+} from './englishAntonymsBank';
+import {
+  ENGLISH_PREPOSITIONS_ITEMS,
+  ENGLISH_PREPOSITIONS_TOPIC_TITLE,
+} from './englishPrepositionsBank';
+import {
+  ENGLISH_SENTENCES_ITEMS,
+  ENGLISH_SENTENCES_TOPIC_TITLE,
+} from './englishSentencesBank';
+import {
+  ENGLISH_COMPREHENSION_ITEMS,
+  ENGLISH_COMPREHENSION_TOPIC_TITLE,
+} from './englishComprehensionBank';
 import { getLastRunSubjectSignatures } from './jambQuestionBankEngine';
 
 export interface BankQuestionDefinition {
@@ -886,6 +902,46 @@ export const ENGLISH_GENERAL_BANK: BankQuestionDefinition[] = [
     author: 'B.O. Dele Ashade',
     textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 12',
   })),
+  ...ENGLISH_ANTONYMS_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_ANTONYMS_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 4',
+  })),
+  ...ENGLISH_PREPOSITIONS_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_PREPOSITIONS_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 5',
+  })),
+  ...ENGLISH_SENTENCES_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_SENTENCES_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 6',
+  })),
+  ...ENGLISH_COMPREHENSION_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_COMPREHENSION_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 7',
+  })),
 ];
 
 // Helper to pull distinct questions from prescribed novels when available.
@@ -1029,6 +1085,7 @@ export function getGeneralEnglishQuestions(
     { name: 'Oral English', items: [] },
     { name: 'Idioms', items: [] },
     { name: 'General Lexis', items: [] },
+    { name: 'Comprehension', items: [] },
   ];
 
   ENGLISH_GENERAL_BANK.forEach((q) => {
@@ -1047,6 +1104,8 @@ export function getGeneralEnglishQuestions(
       buckets[5].items.push(q);
     } else if (t.includes('idiom') || t.includes('expression') || t.includes('figurative')) {
       buckets[6].items.push(q);
+    } else if (t.includes('comprehension') || t.includes('summary') || t.includes('passage')) {
+      buckets[8].items.push(q);
     } else {
       buckets[7].items.push(q);
     }
