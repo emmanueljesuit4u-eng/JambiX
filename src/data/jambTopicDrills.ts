@@ -71,6 +71,10 @@ import {
   ENGLISH_COMPREHENSION_ITEMS,
   ENGLISH_COMPREHENSION_TOPIC_TITLE,
 } from './englishComprehensionBank';
+import {
+  ENGLISH_LITERARY_ITEMS,
+  ENGLISH_LITERARY_TOPIC_TITLE,
+} from './englishLiteraryBank';
 
 export interface SubjectDrillTopic {
   id: string;
@@ -249,6 +253,23 @@ export const TOPIC_DRILL_QUESTIONS_BANK: Record<string, VerifiedQuestion[]> = {
       bookTitle: 'A-Z OF ENGLISH',
       author: 'B.O. Dele Ashade',
       textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 7 (Q${item.number})`,
+      hasImage: false,
+    })
+  ),
+  [getBucketKey('english', ENGLISH_LITERARY_TOPIC_TITLE)]: ENGLISH_LITERARY_ITEMS.map(
+    (item): VerifiedQuestion => ({
+      id: 921200 + item.number,
+      year: 2026,
+      questionNumber: item.number,
+      subject: 'Use of English',
+      topic: ENGLISH_LITERARY_TOPIC_TITLE,
+      text: item.text,
+      options: { ...item.options },
+      answer: item.answer,
+      explanation: item.explanation,
+      bookTitle: 'A-Z OF ENGLISH',
+      author: 'B.O. Dele Ashade',
+      textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 8 (Q${item.number})`,
       hasImage: false,
     })
   ),

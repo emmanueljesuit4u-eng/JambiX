@@ -44,6 +44,10 @@ import {
   ENGLISH_COMPREHENSION_ITEMS,
   ENGLISH_COMPREHENSION_TOPIC_TITLE,
 } from './englishComprehensionBank';
+import {
+  ENGLISH_LITERARY_ITEMS,
+  ENGLISH_LITERARY_TOPIC_TITLE,
+} from './englishLiteraryBank';
 import { getLastRunSubjectSignatures } from './jambQuestionBankEngine';
 
 export interface BankQuestionDefinition {
@@ -942,6 +946,16 @@ export const ENGLISH_GENERAL_BANK: BankQuestionDefinition[] = [
     author: 'B.O. Dele Ashade',
     textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 7',
   })),
+  ...ENGLISH_LITERARY_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_LITERARY_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 8',
+  })),
 ];
 
 // Helper to pull distinct questions from prescribed novels when available.
@@ -1086,6 +1100,7 @@ export function getGeneralEnglishQuestions(
     { name: 'Idioms', items: [] },
     { name: 'General Lexis', items: [] },
     { name: 'Comprehension', items: [] },
+    { name: 'Literary Devices', items: [] },
   ];
 
   ENGLISH_GENERAL_BANK.forEach((q) => {
@@ -1106,6 +1121,8 @@ export function getGeneralEnglishQuestions(
       buckets[6].items.push(q);
     } else if (t.includes('comprehension') || t.includes('summary') || t.includes('passage')) {
       buckets[8].items.push(q);
+    } else if (t.includes('literary') || t.includes('tone') || t.includes('mood') || t.includes('prose')) {
+      buckets[9].items.push(q);
     } else {
       buckets[7].items.push(q);
     }
