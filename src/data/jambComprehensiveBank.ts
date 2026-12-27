@@ -1144,12 +1144,27 @@ export function getGeneralEnglishQuestions(
     }
   });
 
-  // Randomize bucket traversal order to ensure fresh topic sequences
-  const shuffledBuckets = [...buckets].sort(() => Math.random() - 0.5);
+  // Unbiased Fisher-Yates shuffle of non-empty buckets to ensure fresh topic sequences
+  const shuffledBuckets = buckets.filter((b) => b.items.length > 0);
+  for (let i = shuffledBuckets.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffledBuckets[i], shuffledBuckets[j]] = [shuffledBuckets[j], shuffledBuckets[i]];
+  }
 
+  const getItemSig = (item: typeof ENGLISH_GENERAL_BANK[0]): string => {
+    const stem = item.text.trim().toLowerCase();
+    const opts = [item.options.A, item.options.B, item.options.C, item.options.D]
+      .map((v) => String(v || '').trim().toLowerCase())
+      .sort()
+      .join('|');
+    return `${stem}||${opts}`;
+  };
+
+  const pickedItemSigs = new Set<string>();
   const picked: VerifiedQuestion[] = [];
   const pushEnglishItem = (item: typeof ENGLISH_GENERAL_BANK[0]) => {
     const core = item.text.trim().toLowerCase();
+    pickedItemSigs.add(getItemSig(item));
     localTexts.add(core);
     const qNum = 15 + picked.length + 1;
     picked.push({
@@ -1168,7 +1183,7 @@ export function getGeneralEnglishQuestions(
     });
   };
 
-  // Pass 1: Strict unseen round-robin across all 8 topic buckets
+  // Pass 1: Strict unseen round-robin across all populated topic buckets
   let added = true;
   while (picked.length < count && added) {
     added = false;
@@ -1176,7 +1191,8 @@ export function getGeneralEnglishQuestions(
       if (picked.length >= count) break;
       const unseenItem = bucket.items.find((item) => {
         const core = item.text.trim().toLowerCase();
-        return !localTexts.has(core) && !excluded.has(core);
+        const sig = getItemSig(item);
+        return !pickedItemSigs.has(sig) && !excluded.has(core) && !excluded.has(sig);
       });
       if (unseenItem) {
         pushEnglishItem(unseenItem);
@@ -1193,7 +1209,8 @@ export function getGeneralEnglishQuestions(
       if (picked.length >= count) break;
       const wrapItem = bucket.items.find((item) => {
         const core = item.text.trim().toLowerCase();
-        return !localTexts.has(core) && !lastRunGeneral.has(core);
+        const sig = getItemSig(item);
+        return !pickedItemSigs.has(sig) && !lastRunGeneral.has(core) && !lastRunGeneral.has(sig);
       });
       if (wrapItem) {
         pushEnglishItem(wrapItem);
@@ -1208,7 +1225,7 @@ export function getGeneralEnglishQuestions(
     added = false;
     for (const bucket of shuffledBuckets) {
       if (picked.length >= count) break;
-      const anyItem = bucket.items.find((item) => !localTexts.has(item.text.trim().toLowerCase()));
+      const anyItem = bucket.items.find((item) => !pickedItemSigs.has(getItemSig(item)));
       if (anyItem) {
         pushEnglishItem(anyItem);
         added = true;

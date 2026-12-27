@@ -636,8 +636,8 @@ export const ENGLISH_LITERARY_ITEMS: EnglishLiteraryItem[] = [
       C: 'Metaphor',
       D: 'Apostrophe',
     },
-    answer: 'B',
-    explanation: 'The phrase "the people" is repeated in successive parts of the statement.',
+    answer: 'A',
+    explanation: 'The phrase "the people" is repeated at the end of successive phrases.',
   },
   {
     number: 52,

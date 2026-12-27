@@ -851,7 +851,7 @@ export const ENGLISH_IDIOMS_ITEMS: EnglishIdiomsItem[] = [
   {
     number: 94,
     text: "The politician's explanation was merely a red ______ intended to distract the public.",
-    options: { A: 'cloth', B: 'flag', C: 'signal', D: 'mark' },
+    options: { A: 'cloth', B: 'herring', C: 'signal', D: 'mark' },
     answer: 'B',
     explanation: 'A red herring is something misleading that distracts attention from the real issue.',
   },
@@ -1050,7 +1050,7 @@ export const ENGLISH_IDIOMS_ITEMS: EnglishIdiomsItem[] = [
   {
     number: 118,
     text: "The chairman's proposal was rejected because it was considered a red ______ designed to divert attention from the real issue.",
-    options: { A: 'cloth', B: 'flag', C: 'light', D: 'signal' },
+    options: { A: 'cloth', B: 'herring', C: 'light', D: 'signal' },
     answer: 'B',
     explanation: 'A red herring is a misleading argument or distraction that draws attention away from the main issue.',
   },
@@ -2420,7 +2420,7 @@ export const ENGLISH_IDIOMS_ITEMS: EnglishIdiomsItem[] = [
     number: 257,
     text: 'The new manager has a reputation for being difficult to work with. He is known to rub people up the wrong ______.',
     options: { A: 'side', B: 'way', C: 'direction', D: 'corner' },
-    answer: 'A',
+    answer: 'B',
     explanation: 'To rub someone up the wrong way means to irritate or offend them.',
   },
   {

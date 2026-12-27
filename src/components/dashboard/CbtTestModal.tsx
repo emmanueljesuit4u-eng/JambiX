@@ -721,9 +721,7 @@ export const CbtTestModal: React.FC<CbtTestModalProps> = ({
           ? 'UNIPORT Basic CBT (50 Questions · 25 Mins)'
           : 'UNIPORT Basic CBT (100 Questions · 45 Mins)')
       : isCurrentTopicDrill
-      ? (examMode === 'topic_drill_50' || activeQuestions.length === 50
-          ? `JAMB CBT Topic Drills — ${initialSubject || 'Subject'}${initialTopic ? ` · ${initialTopic}` : ''} (50 Questions · 25 Mins)`
-          : `JAMB CBT Topic Drills — ${initialSubject || 'Subject'}${initialTopic ? ` · ${initialTopic}` : ''} (100 Questions · 45 Mins)`)
+      ? `JAMB CBT Topic Drills — ${initialSubject || 'Subject'}${initialTopic ? ` · ${initialTopic}` : ''} (${activeQuestions.length} Questions · ${duration} Mins)`
       : isFullTwoHour
       ? (selectedYear === 'random'
           ? 'Full JAMB UTME CBT (2-Hr Standard Mock - 1978-2026 Mix)'
