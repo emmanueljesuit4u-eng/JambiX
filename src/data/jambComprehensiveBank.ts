@@ -48,6 +48,14 @@ import {
   ENGLISH_LITERARY_ITEMS,
   ENGLISH_LITERARY_TOPIC_TITLE,
 } from './englishLiteraryBank';
+import {
+  ENGLISH_VOWELS_ITEMS,
+  ENGLISH_VOWELS_TOPIC_TITLE,
+  ENGLISH_CONSONANTS_ITEMS,
+  ENGLISH_CONSONANTS_TOPIC_TITLE,
+  ENGLISH_STRESS_ITEMS,
+  ENGLISH_STRESS_TOPIC_TITLE,
+} from './englishOralBank';
 import { getLastRunSubjectSignatures } from './jambQuestionBankEngine';
 
 export interface BankQuestionDefinition {
@@ -955,6 +963,36 @@ export const ENGLISH_GENERAL_BANK: BankQuestionDefinition[] = [
     bookTitle: 'A-Z OF ENGLISH',
     author: 'B.O. Dele Ashade',
     textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 8',
+  })),
+  ...ENGLISH_VOWELS_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_VOWELS_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 9',
+  })),
+  ...ENGLISH_CONSONANTS_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_CONSONANTS_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 10',
+  })),
+  ...ENGLISH_STRESS_ITEMS.map((item): BankQuestionDefinition => ({
+    topic: ENGLISH_STRESS_TOPIC_TITLE,
+    text: item.text,
+    options: item.options,
+    answer: item.answer,
+    explanation: item.explanation,
+    bookTitle: 'A-Z OF ENGLISH',
+    author: 'B.O. Dele Ashade',
+    textbookRef: 'A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 11',
   })),
 ];
 

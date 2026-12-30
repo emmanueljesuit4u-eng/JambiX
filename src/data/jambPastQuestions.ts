@@ -122,21 +122,27 @@ export const SUBJECT_CONFIGS: Record<SubjectKey, SubjectConfig> = {
     author: 'M.A. Otumudia',
     fullQuestionsPerTest: 40,
     standardChapters: [
-      { chapter: 1, title: 'Number Bases, Fractions & Modular Arithmetic', startPage: 1 },
-      { chapter: 2, title: 'Indices, Logarithms & Surds', startPage: 33 },
-      { chapter: 3, title: 'Sets, Venn Diagrams & Binary Operations', startPage: 54 },
-      { chapter: 4, title: 'Polynomials, Remainder Theorem & Partial Fractions', startPage: 78 },
-      { chapter: 5, title: 'Quadratic Equations & Simultaneous Linear-Quadratic Systems', startPage: 102 },
-      { chapter: 6, title: 'Inequalities & Linear Programming', startPage: 124 },
-      { chapter: 7, title: 'Sequences & Series: AP, GP and Sum to Infinity', startPage: 145 },
-      { chapter: 8, title: 'Matrices, Determinants & Linear Transformations', startPage: 172 },
-      { chapter: 9, title: 'Coordinate Geometry, Straight Lines & Circles', startPage: 198 },
-      { chapter: 10, title: 'Trigonometry: Ratios, Identities, Sine/Cosine Rules & Bearings', startPage: 235 },
-      { chapter: 11, title: 'Differential Calculus: Derivatives, Tangents, Maxima & Minima', startPage: 295 },
-      { chapter: 12, title: 'Integral Calculus: Definite Integrals & Area Under Curves', startPage: 339 },
-      { chapter: 13, title: 'Statistics: Measures of Location & Dispersion', startPage: 375 },
-      { chapter: 14, title: 'Permutations, Combinations & Probability', startPage: 405 },
-      { chapter: 15, title: 'Vectors in Two Dimensions & Dot Products', startPage: 461 },
+      { chapter: 1, title: 'Number Bases', startPage: 1 },
+      { chapter: 2, title: 'Fractions', startPage: 12 },
+      { chapter: 3, title: 'Modular Arithmetic', startPage: 22 },
+      { chapter: 4, title: 'Indices', startPage: 33 },
+      { chapter: 5, title: 'Logarithms', startPage: 40 },
+      { chapter: 6, title: 'Surds', startPage: 47 },
+      { chapter: 7, title: 'Sets, Venn Diagrams & Binary Operations', startPage: 54 },
+      { chapter: 8, title: 'Polynomials, Remainder Theorem & Partial Fractions', startPage: 78 },
+      { chapter: 9, title: 'Quadratic Equations & Simultaneous Linear-Quadratic Systems', startPage: 102 },
+      { chapter: 10, title: 'Inequalities & Linear Programming', startPage: 124 },
+      { chapter: 11, title: 'Sequences & Series: AP, GP and Sum to Infinity', startPage: 145 },
+      { chapter: 12, title: 'Matrices, Determinants & Linear Transformations', startPage: 172 },
+      { chapter: 13, title: 'Coordinate Geometry, Straight Lines & Circles', startPage: 198 },
+      { chapter: 14, title: 'Trigonometry: Ratios, Identities, Sine/Cosine Rules & Bearings', startPage: 235 },
+      { chapter: 15, title: 'Differential Calculus: Derivatives, Tangents, Maxima & Minima', startPage: 295 },
+      { chapter: 16, title: 'Integral Calculus: Definite Integrals & Area Under Curves', startPage: 339 },
+      { chapter: 17, title: 'Statistics: Measures of Location & Dispersion', startPage: 375 },
+      { chapter: 18, title: 'Permutations', startPage: 405 },
+      { chapter: 19, title: 'Combinations', startPage: 423 },
+      { chapter: 20, title: 'Probability', startPage: 441 },
+      { chapter: 21, title: 'Vectors in Two Dimensions & Dot Products', startPage: 461 },
     ],
   },
   physics: {
@@ -1284,8 +1290,19 @@ export function scatterQuestionOptions<T extends {
   const rawAns = (question.answer || 'A').toUpperCase();
   const originalAnswer = (['A', 'B', 'C', 'D'].includes(rawAns) ? rawAns : 'A') as 'A' | 'B' | 'C' | 'D';
 
+  // Preserve original option order when any choice references other options by position or letter
+  const positionalRefRe =
+    /\b(all|none)\s+of\s+the\s+(above|options|following|these)\b|\b(both|either|neither)\s+[a-d]\s+(and|or|nor)\s+[a-d]\b|\b(all|none)\s+of\s+these\b/i;
+  if (letters.some((l) => positionalRefRe.test(String(question.options[l] || '')))) {
+    return {
+      ...question,
+      options: { ...question.options },
+      answer: originalAnswer,
+    };
+  }
+
   const correctText = question.options[originalAnswer] || '';
-  const usedTexts = new Set<string>([correctText.trim().toLowerCase()]);
+  const usedTexts = new Set<string>([correctText.trim()]);
   const entries: { text: string; isCorrect: boolean }[] = [
     { text: correctText, isCorrect: true },
   ];
@@ -1293,7 +1310,7 @@ export function scatterQuestionOptions<T extends {
   for (const l of letters) {
     if (l === originalAnswer) continue;
     let optText = question.options[l] || '';
-    let norm = optText.trim().toLowerCase();
+    let norm = optText.trim();
     let tweakCount = 0;
     while (usedTexts.has(norm) && tweakCount < 5) {
       tweakCount++;
@@ -1312,7 +1329,7 @@ export function scatterQuestionOptions<T extends {
         ];
         optText = fallbacks[(tweakCount - 1) % fallbacks.length];
       }
-      norm = optText.trim().toLowerCase();
+      norm = optText.trim();
     }
     usedTexts.add(norm);
     entries.push({ text: optText, isCorrect: false });

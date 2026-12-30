@@ -75,6 +75,14 @@ import {
   ENGLISH_LITERARY_ITEMS,
   ENGLISH_LITERARY_TOPIC_TITLE,
 } from './englishLiteraryBank';
+import {
+  ENGLISH_VOWELS_ITEMS,
+  ENGLISH_VOWELS_TOPIC_TITLE,
+  ENGLISH_CONSONANTS_ITEMS,
+  ENGLISH_CONSONANTS_TOPIC_TITLE,
+  ENGLISH_STRESS_ITEMS,
+  ENGLISH_STRESS_TOPIC_TITLE,
+} from './englishOralBank';
 
 export interface SubjectDrillTopic {
   id: string;
@@ -270,6 +278,57 @@ export const TOPIC_DRILL_QUESTIONS_BANK: Record<string, VerifiedQuestion[]> = {
       bookTitle: 'A-Z OF ENGLISH',
       author: 'B.O. Dele Ashade',
       textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 8 (Q${item.number})`,
+      hasImage: false,
+    })
+  ),
+  [getBucketKey('english', ENGLISH_VOWELS_TOPIC_TITLE)]: ENGLISH_VOWELS_ITEMS.map(
+    (item, idx): VerifiedQuestion => ({
+      id: 921300 + item.number,
+      year: 2026,
+      questionNumber: idx + 1,
+      subject: 'Use of English',
+      topic: ENGLISH_VOWELS_TOPIC_TITLE,
+      text: item.text,
+      options: { ...item.options },
+      answer: item.answer,
+      explanation: item.explanation,
+      bookTitle: 'A-Z OF ENGLISH',
+      author: 'B.O. Dele Ashade',
+      textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 9 (Q${item.number})`,
+      hasImage: false,
+    })
+  ),
+  [getBucketKey('english', ENGLISH_CONSONANTS_TOPIC_TITLE)]: ENGLISH_CONSONANTS_ITEMS.map(
+    (item, idx): VerifiedQuestion => ({
+      id: 921300 + item.number,
+      year: 2026,
+      questionNumber: idx + 1,
+      subject: 'Use of English',
+      topic: ENGLISH_CONSONANTS_TOPIC_TITLE,
+      text: item.text,
+      options: { ...item.options },
+      answer: item.answer,
+      explanation: item.explanation,
+      bookTitle: 'A-Z OF ENGLISH',
+      author: 'B.O. Dele Ashade',
+      textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 10 (Q${item.number})`,
+      hasImage: false,
+    })
+  ),
+  [getBucketKey('english', ENGLISH_STRESS_TOPIC_TITLE)]: ENGLISH_STRESS_ITEMS.map(
+    (item, idx): VerifiedQuestion => ({
+      id: 921300 + item.number,
+      year: 2026,
+      questionNumber: idx + 1,
+      subject: 'Use of English',
+      topic: ENGLISH_STRESS_TOPIC_TITLE,
+      text: item.text,
+      options: { ...item.options },
+      answer: item.answer,
+      explanation: item.explanation,
+      bookTitle: 'A-Z OF ENGLISH',
+      author: 'B.O. Dele Ashade',
+      textbookRef: `A-Z OF ENGLISH by B.O. Dele Ashade, Chapter 11 (Q${item.number})`,
       hasImage: false,
     })
   ),
